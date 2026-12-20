@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Minecraft — Full Survival</title>
+<style>
+  body { margin: 0; overflow: hidden; font-family: monospace; user-select: none; background: #000; }
+  canvas { display: block; }
+  #info { position: absolute; top: 10px; left: 10px; color: #fff;
+          text-shadow: 1px 1px 2px #000; font-size: 13px; pointer-events: none; }
+  #biome-info { position: absolute; top: 50px; left: 10px; color: #cfcfcf;
+                text-shadow: 1px 1px 2px #000; font-size: 12px; pointer-events: none; }
+  #weapon { position: absolute; top: 30px; left: 10px; color: #ffd700;
+            text-shadow: 1px 1px 2px #000; font-size: 13px; pointer-events: none; }
+  #crosshair { position: absolute; top: 50%; left: 50%;
+               transform: translate(-50%, -50%); color: #fff; font-size: 26px;
+               pointer-events: none; text-shadow: 0 0 3px #000; }
+  #mining-bar { position: absolute; top: calc(50% + 24px); left: 50%;
+                transform: translateX(-50%);
+                width: 70px; height: 6px; background: rgba(0,0,0,0.7);
+                border: 1px solid #fff; display: none; pointer-events: none;
+                border-radius: 3px; overflow: hidden; }
+  #mining-fill { height: 100%; width: 0%; background: #4f4;
+                 transition: width 0.05s linear; }
+  #hud-bottom { position: absolute; bottom: 20px; left: 50%;
+                transform: translateX(-50%); display: flex; flex-direction: column;
+                align-items: center; gap: 8px; }
+  #food-display { color: #fff; font-size: 15px; font-weight: bold;
+                  text-shadow: 1px 1px 2px #000; background: rgba(0,0,0,0.55);
+                  padding: 5px 14px; border-radius: 6px; border: 1px solid #666; }
+  #bars { display: flex; gap: 20px; align-items: center; }
+  .bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .bar-label { color: #fff; font-size: 11px; text-shadow: 1px 1px 2px #000; }
+  .bar { width: 200px; height: 16px; background: rgba(0,0,0,0.6);
+         border: 2px solid #000; border-radius: 3px; overflow: hidden;
+         box-shadow: 0 0 0 1px rgba(255,255,255,0.2) inset; }
+  .bar-fill { height: 100%; transition: width 0.15s ease-out; }
+  #health-fill { background: linear-gradient(to bottom, #ff5555, #c22222); }
+  #hunger-fill { background: linear-gradient(to bottom, #d4a574, #8b5a2b); }
+  #hotbar { display: flex; gap: 3px; }
+
+  .slot { width: 52px; height: 52px; position: relative;
+          border: 2px solid #2a2a2a; border-radius: 3px;
+          background-color: rgba(30, 30, 40, 0.75);
+          image-rendering: pixelated;
+          box-shadow: inset 1px 1px 0 rgba(0,0,0,0.5), inset -1px -1px 0 rgba(255,255,255,0.05); }
+  .slot.inv-slot { cursor: pointer; }
+  .slot.inv-slot:hover { border-color: #888; }
+  .slot.active { border-color: #fff; box-shadow: 0 0 12px #fff; }
+  .slot.result-slot { border-color: #7a5; background-color: rgba(50, 60, 40, 0.75); }
+  .slot-count { position: absolute; bottom: 2px; right: 4px; color: #fff;
+                font-weight: bold; font-size: 13px;
+                text-shadow: 1px 1px 2px #000, -1px -1px 2px #000; }
+  .slot-key { position: absolute; top: 2px; left: 4px; color: rgba(255,255,255,0.55);
+              font-size: 10px; text-shadow: 1px 1px 2px #000; }
+  .slot-emoji { position: absolute; top: 50%; left: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 26px; line-height: 1; }
+  .slot-icon-bg { position: absolute; inset: 2px; background-size: 100% 100%;
+                  image-rendering: pixelated; }
+
+  #inventory-screen { position: absolute; inset: 0;
+                      background: rgba(0,0,0,0.65);
+                      display: none; align-items: center; justify-content: center;
+                      z-index: 500; }
+  #inventory-panel { background: rgba(40, 40, 50, 0.98);
+                     border: 2px solid #666; border-radius: 8px;
+                     padding: 18px 20px; color: #fff;
+                     box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+                     display: flex; flex-direction: column; gap: 10px;
+                     max-width: 92vw; max-height: 92vh; overflow: auto; }
+  .inv-section-title { font-size: 12px; color: #aaa; margin-bottom: 4px;
+                       text-transform: uppercase; letter-spacing: 1px;
+                       display: flex; align-items: center; justify-content: space-between; }
+  #inv-crafting-area { display: flex; align-items: center; gap: 16px;
+                       justify-content: center; margin: 4px 0; }
+  #crafting-grid { display: grid; gap: 3px; }
+  .craft-arrow { font-size: 28px; color: #ccc; }
+  #crafting-result { width: 52px; height: 52px; }
+  #inv-main { display: grid; grid-template-columns: repeat(9, 52px);
+              gap: 3px; }
+  #inv-hotbar-grid { display: grid; grid-template-columns: repeat(9, 52px);
+                     gap: 3px; margin-top: 4px; }
+  .recipe-btn { padding: 4px 12px; font-family: monospace; cursor: pointer;
+                background: #4a5; color: #fff; border: none;
+                border-radius: 4px; font-size: 12px; }
+  .recipe-btn:hover { background: #5c6; }
+  #inv-close-hint { font-size: 11px; color: #666; text-align: center; }
+
+  #held-item { position: fixed; width: 48px; height: 48px;
+               pointer-events: none; z-index: 1000; display: none;
+               border: none; background: transparent; }
+  #held-item .slot-count { bottom: 0; right: 2px; font-size: 14px; }
+  #held-item .slot-emoji { font-size: 32px; }
+  #held-item .slot-icon-bg { inset: 0; }
+
+  #recipe-book { position: absolute; inset: 0; background: rgba(0,0,0,0.75);
+                 display: none; align-items: center; justify-content: center;
+                 z-index: 600; }
+  #recipe-panel { background: rgba(30, 30, 40, 0.98); border: 2px solid #888;
+                  border-radius: 8px; padding: 18px 22px; color: #fff;
+                  max-width: 700px; max-height: 80vh; overflow-y: auto;
+                  display: flex; flex-direction: column; gap: 10px; }
+  #recipe-panel h2 { margin: 0 0 8px 0; text-align: center; font-size: 20px; }
+  .recipe-row { display: flex; align-items: center; gap: 10px;
+                padding: 8px 10px; background: rgba(255,255,255,0.05);
+                border-radius: 6px; }
+  .recipe-row.affordable { background: rgba(70, 130, 90, 0.25);
+                           border-left: 3px solid #4c8; }
+  .recipe-row.need-table { border-left: 3px solid #fa5; }
+  .recipe-row.unavailable { opacity: 0.6; }
+  .recipe-label { flex: 1; font-size: 13px; }
+  .recipe-label b { color: #ffd700; }
+  .recipe-cost { color: #ccc; font-size: 11px; margin-top: 2px; }
+  .recipe-fill-btn { padding: 5px 12px; font-family: monospace; cursor: pointer;
+                     background: #4a8; color: #fff; border: none;
+                     border-radius: 4px; font-size: 12px; }
+  .recipe-fill-btn:hover { background: #5c9; }
+  .recipe-fill-btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+
+  #click-hint { position: absolute; top: 50%; left: 50%;
+                transform: translate(-50%, -50%); color: #fff; font-size: 22px;
+                background: rgba(0,0,0,0.85); padding: 25px 45px;
+                border-radius: 12px; cursor: pointer; border: 2px solid #555;
+                text-align: center; line-height: 1.6; }
+  #damage-flash { position: absolute; inset: 0; background: #f00; opacity: 0;
+                  pointer-events: none; transition: opacity 0.3s; }
+  #death-screen { position: absolute; inset: 0; background: rgba(120,0,0,0.85);
+                  display: none; align-items: center; justify-content: center;
+                  flex-direction: column; color: #fff; gap: 20px; z-index: 600; }
+  #death-screen h1 { font-size: 48px; margin: 0; text-shadow: 2px 2px 4px #000; }
+  #death-screen button { padding: 15px 40px; font-size: 20px; font-family: monospace;
+                         cursor: pointer; background: #444; color: #fff;
+                         border: 2px solid #fff; border-radius: 6px; }
+
+  #sleep-overlay { position: absolute; inset: 0; background: #000;
+                   opacity: 0; display: none; z-index: 400;
+                   align-items: center; justify-content: center;
+                   pointer-events: all; color: #fff; font-size: 28px;
+                   text-align: center; }
+
+  #toasts { position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+            display: flex; flex-direction: column; gap: 6px;
+            align-items: center; pointer-events: none; z-index: 700; }
+  .toast { background: rgba(0,0,0,0.85); color: #fff; padding: 8px 18px;
+           border-radius: 6px; font-size: 14px; border: 1px solid #666;
+           animation: toastFade 2.2s ease-out forwards; }
+  @keyframes toastFade {
+    0% { opacity: 0; transform: translateY(-8px); }
+    10% { opacity: 1; transform: translateY(0); }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-8px); }
+  }
+
+  #hunger-warning { position: absolute; top: 38%; left: 50%;
+                    transform: translate(-50%, -50%); color: #ff7777;
+                    font-size: 20px; font-weight: bold;
+                    text-shadow: 2px 2px 4px #000; display: none;
+                    animation: pulse 1.2s infinite; pointer-events: none;
+                    text-align: center; }
+  @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="info">WASD · Space jump · Shift sprint · G fly · E inventory · RMB eat/place/sleep/door · LMB mine/attack · 1-9 hotbar</div>
+<div id="weapon">✊ Fists (4 dmg)</div>
+<div id="biome-info">Biome: —</div>
+<div id="crosshair">+</div>
+<div id="mining-bar"><div id="mining-fill"></div></div>
+<div id="damage-flash"></div>
+<div id="toasts"></div>
+<div id="hunger-warning">HUNGRY<br><span style="font-size:14px">Select food slot + RMB to eat</span></div>
+
+<div id="hud-bottom">
+  <div id="food-display">🍎 Food: <span id="food-count">5</span> · RMB to eat</div>
+  <div id="bars">
+    <div class="bar-wrap">
+      <div class="bar-label">HEALTH</div>
+      <div class="bar"><div class="bar-fill" id="health-fill" style="width:100%"></div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">HUNGER</div>
+      <div class="bar"><div class="bar-fill" id="hunger-fill" style="width:100%"></div></div>
+    </div>
+  </div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="click-hint">Click to play<br><small>Press <b>E</b> for inventory · <b>RMB</b> eat/sleep/toggle door/place</small></div>
+
+<div id="inventory-screen">
+  <div id="inventory-panel">
+    <div class="inv-section-title">
+      <span id="crafting-title">Crafting (2×2)</span>
+      <button class="recipe-btn" id="recipe-book-btn">📖 Recipes</button>
+    </div>
+    <div id="inv-crafting-area">
+      <div id="crafting-grid"></div>
+      <div class="craft-arrow">→</div>
+      <div id="crafting-result" class="slot result-slot"></div>
+    </div>
+    <div class="inv-section-title">Inventory</div>
+    <div id="inv-main"></div>
+    <div class="inv-section-title" style="margin-top:4px">Hotbar</div>
+    <div id="inv-hotbar-grid"></div>
+    <div id="inv-close-hint">Press E or click outside to close</div>
+  </div>
+</div>
+
+<div id="recipe-book">
+  <div id="recipe-panel">
+    <h2>📖 Recipe Book</h2>
+    <div id="recipe-list"></div>
+    <div style="text-align:center;color:#888;font-size:11px;margin-top:6px">
+      Press ESC to close · Click a recipe to auto-fill the crafting grid
+    </div>
+  </div>
+</div>
+
+<div id="held-item"></div>
+<div id="sleep-overlay">💤 Sleeping...<br><span style="font-size:14px;opacity:0.7">Skipping to morning</span></div>
+
+<div id="death-screen">
+  <h1>You Died!</h1>
+  <div id="death-stats"></div>
+  <button onclick="respawnFromUI()">Respawn</button>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================
+// SETUP
+// ============================================================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 60, 100);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445544, 0.7);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(60, 100, 30);
+scene.add(sun);
+
+// ============================================================
+// TEXTURE ATLAS — 6×6 grid, 96×96 pixels
+// ============================================================
+const TILE = 16, COLS = 6, ATLAS_SIZE = TILE * COLS;
+
+function makeAtlas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS_SIZE; canvas.height = ATLAS_SIZE;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  function drawTile(tx, ty, fn) {
+    ctx.save(); ctx.translate(tx * TILE, ty * TILE); fn(ctx); ctx.restore();
+  }
+  function noiseFill(r, g, b, v) {
+    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+      const d = (Math.random() - 0.5) * v;
+      ctx.fillStyle = `rgb(${Math.max(0,Math.min(255,r+d))|0},${Math.max(0,Math.min(255,g+d))|0},${Math.max(0,Math.min(255,b+d))|0})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+
+  // Row 0: grass_top, grass_side, dirt, stone, snow_top, snow_side
+  drawTile(0, 0, () => { noiseFill(95, 159, 53, 45);
+    for (let i = 0; i < 12; i++) { ctx.fillStyle = 'rgba(40,80,20,0.5)';
+      ctx.fillRect(Math.random()*16, Math.random()*16, 1, 2); } });
+  drawTile(1, 0, () => { noiseFill(134, 96, 67, 30);
+    for (let x = 0; x < 16; x++) { const h = 3 + (Math.random()*3|0);
+      for (let y = 0; y < h; y++) { const v = (Math.random()-0.5)*30;
+        ctx.fillStyle = `rgb(${(95+v)|0},${(159+v)|0},${(53+v)|0})`;
+        ctx.fillRect(x, y, 1, 1); } } });
+  drawTile(2, 0, () => { noiseFill(134, 96, 67, 40);
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = 'rgba(70,45,25,0.6)';
+      ctx.fillRect(Math.random()*16, Math.random()*16, 1, 1); } });
+  drawTile(3, 0, () => { noiseFill(128, 128, 128, 45);
+    ctx.fillStyle = 'rgba(70,70,70,0.6)';
+    for (let i = 0; i < 5; i++) ctx.fillRect(Math.random()*16, Math.random()*16, 2+(Math.random()*3|0), 1);
+    ctx.fillStyle = 'rgba(180,180,180,0.4)';
+    for (let i = 0; i < 3; i++) ctx.fillRect(Math.random()*16, Math.random()*16, 1, 2); });
+  drawTile(4, 0, () => { noiseFill(240, 245, 250, 20); });
+  drawTile(5, 0, () => { noiseFill(134, 96, 67, 30);
+    for (let x = 0; x < 16; x++) { const h = 4 + (Math.random()*3|0);
+      for (let y = 0; y < h; y++) { const v = (Math.random()-0.5)*20;
+        ctx.fillStyle = `rgb(${(240+v)|0},${(245+v)|0},${(250+v)|0})`;
+        ctx.fillRect(x, y, 1, 1); } } });
+
+  // Row 1: wood_side, wood_top, leaves, sand, craft_top, craft_side
+  drawTile(0, 1, () => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const v = (Math.random()-0.5)*25, s = Math.sin(x*1.7+y*0.1)*12;
+      ctx.fillStyle = `rgb(${(109+v+s)|0},${(79+v+s)|0},${(46+v+s)|0})`;
+      ctx.fillRect(x, y, 1, 1); } });
+  drawTile(1, 1, () => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x-8, y-8), r = Math.sin(d*1.8)*20, v = (Math.random()-0.5)*12;
+      ctx.fillStyle = `rgb(${(120+r+v)|0},${(88+r*0.7+v)|0},${(52+r*0.4+v)|0})`;
+      ctx.fillRect(x, y, 1, 1); } });
+  drawTile(2, 1, () => { noiseFill(60, 130, 50, 50);
+    for (let i = 0; i < 10; i++) { ctx.fillStyle = 'rgba(30,70,25,0.7)';
+      ctx.fillRect(Math.random()*16, Math.random()*16, 2, 2); }
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 46; i++)
+      ctx.fillRect(Math.random()*16|0, Math.random()*16|0, 1, 1);
+    ctx.globalCompositeOperation = 'source-over'; });
+  drawTile(3, 1, () => { noiseFill(219, 208, 152, 30);
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = 'rgba(180,170,120,0.5)';
+      ctx.fillRect(Math.random()*16, Math.random()*16, 1, 1); } });
+  drawTile(4, 1, () => { // craft_top: grid pattern
+    noiseFill(140, 100, 60, 20);
+    ctx.fillStyle = 'rgba(50,30,15,0.8)';
+    for (let i = 0; i < 16; i += 4) ctx.fillRect(0, i, 16, 1);
+    for (let i = 0; i < 16; i += 4) ctx.fillRect(i, 0, 1, 16); });
+  drawTile(5, 1, () => { // craft_side: wood with tool slots
+    noiseFill(120, 85, 50, 20);
+    ctx.fillStyle = 'rgba(50,30,15,0.9)';
+    ctx.fillRect(0, 3, 16, 1); ctx.fillRect(0, 8, 16, 1); ctx.fillRect(0, 12, 16, 1);
+    ctx.fillRect(0, 0, 1, 16); ctx.fillRect(8, 0, 1, 16); ctx.fillRect(15, 0, 1, 16);
+    ctx.fillStyle = 'rgba(180,180,180,0.8)';
+    ctx.fillRect(3, 5, 2, 2); ctx.fillRect(11, 5, 2, 2); });
+
+  // Row 2: plank, brick, glass, cobble, craft_front, coal_ore
+  drawTile(0, 2, () => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const v = (Math.random()-0.5)*18, l = (y % 4 === 0) ? -40 : 0;
+      ctx.fillStyle = `rgb(${(180+v+l)|0},${(140+v+l)|0},${(90+v+l)|0})`;
+      ctx.fillRect(x, y, 1, 1); }
+    ctx.fillStyle = 'rgba(90,60,30,0.7)';
+    for (let y = 2; y < 16; y += 4) ctx.fillRect(Math.random()*16|0, y, 1, 2); });
+  drawTile(1, 2, () => {
+    ctx.fillStyle = '#b03c3c'; ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#ddd'; for (let y = 0; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
+    for (let row = 0; row < 16; row += 4) {
+      const off = (row/4) % 2 === 0 ? 0 : 8;
+      for (let x = off; x < 16; x += 8) ctx.fillRect(x|0, row, 1, 4); }
+    for (let i = 0; i < 30; i++) {
+      ctx.fillStyle = `rgba(${(Math.random()*60+140)|0},60,60,0.35)`;
+      ctx.fillRect(Math.random()*16, Math.random()*16, 1, 1); } });
+  drawTile(2, 2, () => {
+    ctx.fillStyle = 'rgba(200, 240, 255, 0.85)';
+    ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16); ctx.fillRect(15, 0, 1, 16);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(2, 3, 2, 1); ctx.fillRect(3, 2, 1, 1); ctx.fillRect(10, 12, 2, 1); });
+  drawTile(3, 2, () => { noiseFill(100, 100, 100, 30);
+    ctx.fillStyle = 'rgba(55,55,55,0.6)';
+    for (let i = 0; i < 8; i++)
+      ctx.fillRect(Math.random()*16, Math.random()*16, 2+(Math.random()*2|0), 2+(Math.random()*2|0));
+    ctx.fillStyle = 'rgba(170,170,170,0.4)';
+    for (let i = 0; i < 5; i++) ctx.fillRect(Math.random()*16, Math.random()*16, 2, 1); });
+  drawTile(4, 2, () => { // craft_front: distinctive tools pattern
+    noiseFill(120, 85, 50, 20);
+    ctx.fillStyle = 'rgba(30,20,10,0.85)';
+    ctx.fillRect(2, 4, 12, 1); ctx.fillRect(2, 11, 12, 1);
+    ctx.fillRect(2, 4, 1, 8); ctx.fillRect(13, 4, 1, 8);
+    ctx.fillStyle = 'rgba(160,160,160,0.9)';
+    ctx.fillRect(6, 6, 4, 4); // tool
+    ctx.fillStyle = 'rgba(90,60,30,0.9)';
+    ctx.fillRect(7, 9, 2, 2); });
+  drawTile(5, 2, () => { // coal ore
+    noiseFill(128, 128, 128, 45);
+    for (let i = 0; i < 8; i++) {
+      const x = Math.random()*14|0, y = Math.random()*14|0;
+      ctx.fillStyle = '#111'; ctx.fillRect(x, y, 2, 2);
+      ctx.fillStyle = '#333'; ctx.fillRect(x, y, 1, 1); } });
+
+  // Row 3: bedrock, bed_top, bed_side, bed_bottom, iron_ore, gold_ore
+  drawTile(0, 3, () => { noiseFill(50, 50, 50, 45);
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(20,20,20,0.7)';
+      ctx.fillRect(Math.random()*16, Math.random()*16, 2, 2); } });
+  drawTile(1, 3, () => { ctx.fillStyle = '#3d2817'; ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#c22a2a'; ctx.fillRect(1, 5, 14, 10);
+    for (let i = 0; i < 30; i++) {
+      const r = 150 + Math.random()*60 | 0;
+      ctx.fillStyle = `rgba(${r},${Math.random()*20|0},${Math.random()*20|0},0.4)`;
+      ctx.fillRect(1 + Math.random()*14|0, 5 + Math.random()*10|0, 1, 1); }
+    ctx.fillStyle = '#f5f5f5'; ctx.fillRect(2, 1, 12, 4);
+    ctx.fillStyle = 'rgba(200,200,200,0.7)'; ctx.fillRect(3, 1, 10, 1); });
+  drawTile(2, 3, () => { ctx.fillStyle = '#6d4f2e'; ctx.fillRect(0, 0, 16, 16);
+    for (let i = 0; i < 25; i++) { ctx.fillStyle = 'rgba(50,35,20,0.5)';
+      ctx.fillRect(Math.random()*16|0, Math.random()*16|0, 2, 1); }
+    ctx.fillStyle = '#c22a2a'; ctx.fillRect(0, 0, 16, 6);
+    for (let i = 0; i < 15; i++) { ctx.fillStyle = 'rgba(140,20,20,0.5)';
+      ctx.fillRect(Math.random()*16|0, Math.random()*4|0, 1, 1); }
+    ctx.fillStyle = 'rgba(40,25,15,0.5)'; ctx.fillRect(0, 14, 16, 2); });
+  drawTile(3, 3, () => { ctx.fillStyle = '#5d3f26'; ctx.fillRect(0, 0, 16, 16);
+    for (let i = 0; i < 40; i++) {
+      const r = 50 + Math.random()*30 | 0, g = 30 + Math.random()*20 | 0, b = 15 + Math.random()*15 | 0;
+      ctx.fillStyle = `rgba(${r},${g},${b},0.5)`;
+      ctx.fillRect(Math.random()*16|0, Math.random()*16|0, 1, 1); } });
+  drawTile(4, 3, () => { // iron ore
+    noiseFill(128, 128, 128, 45);
+    for (let i = 0; i < 8; i++) {
+      const x = Math.random()*14|0, y = Math.random()*14|0;
+      ctx.fillStyle = '#8b6a4a'; ctx.fillRect(x, y, 2, 2);
+      ctx.fillStyle = '#c9a67a'; ctx.fillRect(x, y, 1, 1); } });
+  drawTile(5, 3, () => { // gold ore
+    noiseFill(128, 128, 128, 45);
+    for (let i = 0; i < 7; i++) {
+      const x = Math.random()*14|0, y = Math.random()*14|0;
+      ctx.fillStyle = '#c9a227'; ctx.fillRect(x, y, 2, 2);
+      ctx.fillStyle = '#ffeb7a'; ctx.fillRect(x, y, 1, 1); } });
+
+  // Row 4: diamond_ore, torch, door_closed, door_open, unused, unused
+  drawTile(0, 4, () => { // diamond ore
+    noiseFill(128, 128, 128, 45);
+    for (let i = 0; i < 6; i++) {
+      const x = Math.random()*14|0, y = Math.random()*14|0;
+      ctx.fillStyle = '#4dd0e1'; ctx.fillRect(x, y, 2, 2);
+      ctx.fillStyle = '#a7f5ff'; ctx.fillRect(x, y, 1, 1); } });
+  drawTile(1, 4, () => { // torch — transparent with stick + flame
+    ctx.clearRect(0, 0, 16, 16);
+    ctx.fillStyle = '#6d4f2e'; ctx.fillRect(6, 8, 4, 8);
+    ctx.fillStyle = '#4a3520'; ctx.fillRect(6, 8, 1, 8);
+    ctx.fillStyle = '#ff8c00'; ctx.fillRect(4, 3, 8, 6);
+    ctx.fillStyle = '#ffcc00'; ctx.fillRect(5, 4, 6, 4);
+    ctx.fillStyle = '#fff5aa'; ctx.fillRect(7, 5, 2, 3); });
+  drawTile(2, 4, () => { // door closed
+    noiseFill(140, 100, 60, 15);
+    ctx.fillStyle = 'rgba(50,30,15,0.9)';
+    ctx.fillRect(0, 0, 1, 16); ctx.fillRect(15, 0, 1, 16);
+    ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(4, 1, 1, 14); ctx.fillRect(11, 1, 1, 14);
+    ctx.fillStyle = '#b8b8b8';
+    ctx.fillRect(12, 7, 2, 3); });
+  drawTile(3, 4, () => { // door open — mostly transparent frame
+    ctx.clearRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(140, 100, 60, 0.7)';
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillStyle = 'rgba(100, 70, 40, 0.6)';
+    ctx.fillRect(14, 2, 2, 12); });
+  drawTile(4, 4, () => { noiseFill(100, 100, 100, 30); });
+  drawTile(5, 4, () => { noiseFill(100, 100, 100, 30); });
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const atlasTexture = makeAtlas();
+const atlasMaterial = new THREE.MeshLambertMaterial({
+  map: atlasTexture, alphaTest: 0.5, side: THREE.FrontSide,
+});
+
+// ============================================================
+// BLOCKS & ITEMS
+// ============================================================
+const BLOCKS = {
+  1:  { name: 'grass',           top: [0,0], side: [1,0], bottom: [2,0] },
+  2:  { name: 'dirt',            all: [2,0] },
+  3:  { name: 'stone',           all: [3,0] },
+  4:  { name: 'wood',            top: [1,1], side: [0,1], bottom: [1,1] },
+  5:  { name: 'leaves',          all: [2,1], transparent: true },
+  6:  { name: 'sand',            all: [3,1] },
+  7:  { name: 'plank',           all: [0,2] },
+  8:  { name: 'brick',           all: [1,2] },
+  9:  { name: 'glass',           all: [2,2], transparent: true },
+  10: { name: 'cobble',          all: [3,2] },
+  11: { name: 'bedrock',         all: [0,3] },
+  12: { name: 'bed',             top: [1,3], side: [2,3], bottom: [3,3] },
+  13: { name: 'crafting_table',  top: [4,1], side: [5,1], bottom: [0,2], front: [4,2] },
+  14: { name: 'coal_ore',        all: [5,2] },
+  15: { name: 'iron_ore',        all: [4,3] },
+  16: { name: 'gold_ore',        all: [5,3] },
+  17: { name: 'diamond_ore',     all: [0,4] },
+  18: { name: 'torch',           all: [1,4], transparent: true, nonSolid: true },
+  19: { name: 'door',            all: [2,4] },
+  20: { name: 'door_open',       all: [3,4], transparent: true, nonSolid: true },
+  21: { name: 'snow',            top: [4,0], side: [5,0], bottom: [2,0] },
+};
+
+const ITEMS = {
+  grass:  { name: 'Grass',  blockNum: 1, maxStack: 64 },
+  dirt:   { name: 'Dirt',   blockNum: 2, maxStack: 64 },
+  stone:  { name: 'Stone',  blockNum: 3, maxStack: 64 },
+  wood:   { name: 'Wood',   blockNum: 4, maxStack: 64 },
+  leaves: { name: 'Leaves', blockNum: 5, maxStack: 64 },
+  sand:   { name: 'Sand',   blockNum: 6, maxStack: 64 },
+  plank:  { name: 'Plank',  blockNum: 7, maxStack: 64 },
+  brick:  { name: 'Brick',  blockNum: 8, maxStack: 64 },
+  glass:  { name: 'Glass',  blockNum: 9, maxStack: 64 },
+  cobble: { name: 'Cobble', blockNum: 10, maxStack: 64 },
+  snow:   { name: 'Snow',   blockNum: 21, maxStack: 64 },
+  bed:    { name: 'Bed',    blockNum: 12, maxStack: 1 },
+  crafting_table: { name: 'Crafting Table', blockNum: 13, maxStack: 1 },
+  torch:  { name: 'Torch',  blockNum: 18, maxStack: 64 },
+  door:   { name: 'Door',   blockNum: 19, maxStack: 1 },
+  food:   { name: 'Apple',  icon: '🍎', maxStack: 64 },
+  sticks: { name: 'Sticks', icon: '┃', maxStack: 64 },
+  coal:   { name: 'Coal',   icon: '⬛', maxStack: 64 },
+  iron_ingot:   { name: 'Iron Ingot',   icon: '⬜', maxStack: 64 },
+  gold_ingot:   { name: 'Gold Ingot',   icon: '🟨', maxStack: 64 },
+  diamond:      { name: 'Diamond',      icon: '💎', maxStack: 64 },
+  wood_sword:      { name: 'Wooden Sword',      icon: '🗡', maxStack: 1, toolType: 'sword', tier: 1, damage: 5, speed: 1 },
+  stone_sword:     { name: 'Stone Sword',       icon: '⚔', maxStack: 1, toolType: 'sword', tier: 2, damage: 7, speed: 1 },
+  iron_sword:      { name: 'Iron Sword',        icon: '⚔', maxStack: 1, toolType: 'sword', tier: 3, damage: 10, speed: 1 },
+  wood_pickaxe:    { name: 'Wooden Pickaxe',    icon: '⛏', maxStack: 1, toolType: 'pickaxe', tier: 1, damage: 3, speed: 2 },
+  stone_pickaxe:   { name: 'Stone Pickaxe',     icon: '⛏', maxStack: 1, toolType: 'pickaxe', tier: 2, damage: 4, speed: 4 },
+  iron_pickaxe:    { name: 'Iron Pickaxe',      icon: '⛏', maxStack: 1, toolType: 'pickaxe', tier: 3, damage: 5, speed: 7 },
+  wood_axe:        { name: 'Wooden Axe',        icon: '🪓', maxStack: 1, toolType: 'axe', tier: 1, damage: 4, speed: 2 },
+  stone_axe:       { name: 'Stone Axe',         icon: '🪓', maxStack: 1, toolType: 'axe', tier: 2, damage: 5, speed: 4 },
+  iron_axe:        { name: 'Iron Axe',          icon: '🪓', maxStack: 1, toolType: 'axe', tier: 3, damage: 6, speed: 7 },
+  wood_shovel:     { name: 'Wooden Shovel',     icon: '🥄', maxStack: 1, toolType: 'shovel', tier: 1, damage: 2, speed: 2 },
+  stone_shovel:    { name: 'Stone Shovel',      icon: '🥄', maxStack: 1, toolType: 'shovel', tier: 2, damage: 3, speed: 4 },
+  iron_shovel:     { name: 'Iron Shovel',       icon: '🥄', maxStack: 1, toolType: 'shovel', tier: 3, damage: 4, speed: 7 },
+};
+
+// Mining properties
+const BLOCK_MINING = {
+  1: { tool: 'shovel', hardness: 0.6 },
+  2: { tool: 'shovel', hardness: 0.5 },
+  3: { tool: 'pickaxe', hardness: 1.5, requires: 'pickaxe' },
+  4: { tool: 'axe', hardness: 2.0 },
+  5: { tool: null, hardness: 0.3 },
+  6: { tool: 'shovel', hardness: 0.5 },
+  7: { tool: 'axe', hardness: 2.0 },
+  8: { tool: 'pickaxe', hardness: 2.0, requires: 'pickaxe' },
+  9: { tool: null, hardness: 0.3 },
+  10: { tool: 'pickaxe', hardness: 2.0, requires: 'pickaxe' },
+  11: { tool: null, hardness: Infinity },
+  12: { tool: 'axe', hardness: 0.5 },
+  13: { tool: 'axe', hardness: 2.5 },
+  14: { tool: 'pickaxe', hardness: 3.0, requires: 'pickaxe' },
+  15: { tool: 'pickaxe', hardness: 3.5, requires: 'pickaxe' },
+  16: { tool: 'pickaxe', hardness: 3.5, requires: 'pickaxe' },
+  17: { tool: 'pickaxe', hardness: 4.0, requires: 'pickaxe' },
+  18: { tool: null, hardness: 0 },
+  19: { tool: 'axe', hardness: 3.0 },
+  20: { tool: 'axe', hardness: 3.0 },
+  21: { tool: 'shovel', hardness: 0.6 },
+};
+
+// Ore drops
+const ORE_DROPS = { 14: 'coal', 15: 'iron_ingot', 16: 'gold_ingot', 17: 'diamond' };
+
+const BLOCK_NUM_TO_NAME = {};
+for (const [name, def] of Object.entries(ITEMS)) {
+  if (def.blockNum) BLOCK_NUM_TO_NAME[def.blockNum] = name;
+}
+const BLOCK_NAME_TO_NUM = {};
+for (const [num, name] of Object.entries(BLOCK_NUM_TO_NAME)) {
+  BLOCK_NAME_TO_NUM[name] = parseInt(num);
+}
+
+// ============================================================
+// FACES — FIXED UVs (per-face explicit)
+// ============================================================
+const FACES = [
+  { dir: [0, 1, 0],  face: 'top',    corners: [[0,1,0],[0,1,1],[1,1,1],[1,1,0]], uvs: [[0,0],[0,1],[1,1],[1,0]] },
+  { dir: [0, -1, 0], face: 'bottom', corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], uvs: [[0,0],[1,0],[1,1],[0,1]] },
+  { dir: [0, 0, 1],  face: 'side',   corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], uvs: [[0,0],[1,0],[1,1],[0,1]] },
+  { dir: [0, 0, -1], face: 'side',   corners: [[0,0,0],[0,1,0],[1,1,0],[1,0,0]], uvs: [[0,0],[0,1],[1,1],[1,0]] },
+  { dir: [1, 0, 0],  face: 'side',   corners: [[1,0,0],[1,1,0],[1,1,1],[1,0,1]], uvs: [[0,0],[0,1],[1,1],[1,0]] },
+  { dir: [-1, 0, 0], face: 'side',   corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], uvs: [[0,0],[1,0],[1,1],[0,1]] },
+];
+
+// ============================================================
+// CHUNKS
+// ============================================================
+const CHUNK = 16, LOAD_RADIUS = 5, UNLOAD_RADIUS = 8;
+const chunks = new Map(), chunkMeshes = new Map();
+let totalBlocks = 0;
+function chunkId(cx, cz) { return cx + ',' + cz; }
+function encodeLocal(lx, ly, lz) { return (ly << 8) | (lx << 4) | lz; }
+function decodeLocal(k) { return [(k >> 4) & 0xF, k >> 8, k & 0xF]; }
+
+function getBlock(x, y, z) {
+  if (y < 0 || y > 255) return 0;
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const entry = chunks.get(chunkId(cx, cz));
+  if (!entry) return 0;
+  return entry.data.get(encodeLocal(x - cx * CHUNK, y, z - cz * CHUNK)) || 0;
+}
+function isSolid(t) {
+  if (t === 0) return false;
+  const def = BLOCKS[t];
+  return !(def && def.nonSolid);
+}
+function setBlock(x, y, z, type) {
+  if (y < 0 || y > 255) return;
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const entry = chunks.get(chunkId(cx, cz));
+  if (!entry) return;
+  const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
+  const lk = encodeLocal(lx, y, lz);
+  if (type === 0) {
+    if (entry.data.has(lk)) { entry.data.delete(lk); totalBlocks--; }
+  } else {
+    if (!entry.data.has(lk)) totalBlocks++;
+    entry.data.set(lk, type);
+  }
+  rebuildDirty(x, z);
+}
+
+// ============================================================
+// NOISE + BIOMES
+// ============================================================
+const SEED = 1337;
+function hash2(x, z) {
+  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + SEED;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967295;
+}
+function hash3(x, y, z) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647) + SEED;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967295;
+}
+function vnoise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z);
+  const xf = x - xi, zf = z - zi;
+  const u = xf*xf*(3-2*xf), v = zf*zf*(3-2*zf);
+  const a = hash2(xi, zi), b = hash2(xi+1, zi);
+  const c = hash2(xi, zi+1), d = hash2(xi+1, zi+1);
+  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v;
+}
+function fbm(x, z, oct = 4) {
+  let sum = 0, amp = 1, freq = 1, max = 0;
+  for (let i = 0; i < oct; i++) {
+    sum += vnoise(x*freq, z*freq) * amp; max += amp; amp *= 0.5; freq *= 2;
+  }
+  return sum / max;
+}
+
+function getBiome(x, z) {
+  const temp = fbm(x*0.008 + 500, z*0.008 + 500, 2);
+  const humid = fbm(x*0.01 + 1500, z*0.01 + 1500, 2);
+  const elev = fbm(x*0.045 + 100, z*0.045 + 100, 4);
+  let baseH = 3 + elev * 14;
+
+  // Mountain if high elevation
+  if (elev > 0.68) {
+    baseH = 3 + elev * 24;
+    return {
+      name: 'Mountains',
+      height: Math.floor(baseH),
+      top: 21, sub: 3, // snow top, stone sub
+      treeChance: 0
+    };
+  }
+  if (temp < 0.35) {
+    return {
+      name: 'Snowy Tundra',
+      height: Math.floor(baseH),
+      top: 21, sub: 2, // snow top, dirt sub
+      treeChance: 0.15
+    };
+  }
+  if (temp > 0.65 && humid < 0.45) {
+    return {
+      name: 'Desert',
+      height: Math.floor(baseH * 0.85),
+      top: 6, sub: 6, // sand top, sand sub
+      treeChance: 0
+    };
+  }
+  if (humid > 0.55) {
+    return {
+      name: 'Forest',
+      height: Math.floor(baseH),
+      top: 1, sub: 2,
+      treeChance: 0.65
+    };
+  }
+  return {
+    name: 'Plains',
+    height: Math.floor(baseH),
+    top: 1, sub: 2,
+    treeChance: 0.2
+  };
+}
+
+// ============================================================
+// CHUNK GEN
+// ============================================================
+function generateChunk(cx, cz) {
+  const ck = chunkId(cx, cz);
+  if (chunks.has(ck)) return;
+  const data = new Map();
+  chunks.set(ck, { cx, cz, data });
+  const addBlock = (lx, ly, lz, type) => {
+    if (lx < 0 || lx >= CHUNK || lz < 0 || lz >= CHUNK || ly < 0 || ly > 255) return;
+    const lk = encodeLocal(lx, ly, lz);
+    if (data.has(lk)) return;
+    data.set(lk, type); totalBlocks++;
+  };
+
+  for (let lx = 0; lx < CHUNK; lx++) for (let lz = 0; lz < CHUNK; lz++) {
+    const x = cx * CHUNK + lx, z = cz * CHUNK + lz;
+    const biome = getBiome(x, z);
+    const h = Math.max(1, biome.height);
+    for (let y = 0; y <= h; y++) {
+      let t;
+      if (y === 0) t = 11; // bedrock
+      else if (y === h) t = biome.top;
+      else if (y >= h - 3) t = biome.sub;
+      else t = 3; // stone
+      // Ores replace stone
+      if (t === 3) {
+        const r = hash3(x * 7, y * 13, z * 19);
+        if (y < 12 && r < 0.0012) t = 17;        // diamond
+        else if (y < 18 && r < 0.0035) t = 16;   // gold
+        else if (y < 25 && r < 0.008) t = 15;    // iron
+        else if (y < 30 && r < 0.016) t = 14;    // coal
+      }
+      addBlock(lx, y, lz, t);
+    }
+  }
+
+  // Trees
+  const minGX = Math.floor((cx * CHUNK - 2) / 8), maxGX = Math.floor((cx * CHUNK + CHUNK + 1) / 8);
+  const minGZ = Math.floor((cz * CHUNK - 2) / 8), maxGZ = Math.floor((cz * CHUNK + CHUNK + 1) / 8);
+  for (let gx = minGX; gx <= maxGX; gx++) for (let gz = minGZ; gz <= maxGZ; gz++) {
+    const h = hash2(gx * 31 + 1000, gz * 37 + 2000);
+    const biome = getBiome(gx * 8, gz * 8);
+    if (h < (1 - biome.treeChance)) continue;
+    const tx = gx * 8 + Math.floor(hash2(gx * 31 + 1, gz * 37 + 1) * 8);
+    const tz = gz * 8 + Math.floor(hash2(gx * 31 + 2, gz * 37 + 2) * 8);
+    const baseBiome = getBiome(tx, tz);
+    const baseY = Math.max(1, baseBiome.height);
+    for (let dy = 1; dy <= 4; dy++) {
+      const lx = tx - cx * CHUNK, lz = tz - cz * CHUNK;
+      if (lx >= 0 && lx < CHUNK && lz >= 0 && lz < CHUNK) addBlock(lx, baseY + dy, lz, 4);
+    }
+    for (let dy = 3; dy <= 5; dy++) {
+      const r = dy === 5 ? 1 : 2;
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
+        if (dx === 0 && dz === 0 && dy < 4) continue;
+        const lx = tx + dx - cx * CHUNK, lz = tz + dz - cz * CHUNK;
+        if (lx >= 0 && lx < CHUNK && lz >= 0 && lz < CHUNK) addBlock(lx, baseY + dy, lz, 5);
+      }
+    }
+  }
+}
+
+// ============================================================
+// CHUNK MESH
+// ============================================================
+function rebuildChunk(cx, cz) {
+  const ck = chunkId(cx, cz);
+  const existing = chunkMeshes.get(ck);
+  if (existing) { scene.remove(existing); existing.geometry.dispose(); chunkMeshes.delete(ck); }
+  const entry = chunks.get(ck);
+  if (!entry || entry.data.size === 0) return;
+  const positions = [], normals = [], uvs = [], indices = [];
+  let vi = 0;
+  const inset = 0.5 / ATLAS_SIZE;
+  for (const [lk, type] of entry.data) {
+    const def = BLOCKS[type];
+    if (!def) continue;
+    const [lx, ly, lz] = decodeLocal(lk);
+    const x = cx * CHUNK + lx, z = cz * CHUNK + lz;
+    for (const f of FACES) {
+      const [dx, dy, dz] = f.dir;
+      const neighbor = getBlock(x + dx, ly + dy, z + dz);
+      if (neighbor !== 0 && !def.transparent) {
+        // Transparent neighbor allows side (leaves next to leaves etc.)
+        const ndef = BLOCKS[neighbor];
+        if (ndef && !ndef.transparent) continue;
+      }
+      if (neighbor === type && def.transparent && type === 9) continue; // glass next to glass skip
+      if (neighbor !== 0 && def.transparent && neighbor !== type) continue;
+
+      let tile;
+      if (def.top !== undefined) {
+        tile = f.face === 'top' ? def.top : (f.face === 'bottom' ? def.bottom : def.side);
+      } else {
+        tile = def.all;
+      }
+      const [tx, ty] = tile;
+      const uBase = tx * TILE / ATLAS_SIZE;
+      const vBase = 1 - (ty + 1) * TILE / ATLAS_SIZE;
+
+      for (let i = 0; i < 4; i++) {
+        const c = f.corners[i];
+        const uv = f.uvs[i];
+        positions.push(x + c[0], ly + c[1], z + c[2]);
+        normals.push(dx, dy, dz);
+        const u = uBase + uv[0] * (TILE / ATLAS_SIZE);
+        const v = vBase + uv[1] * (TILE / ATLAS_SIZE);
+        uvs.push(
+          Math.max(uBase + inset, Math.min(uBase + TILE/ATLAS_SIZE - inset, u)),
+          Math.max(vBase + inset, Math.min(vBase + TILE/ATLAS_SIZE - inset, v))
+        );
+      }
+      indices.push(vi, vi+1, vi+2, vi, vi+2, vi+3);
+      vi += 4;
+    }
+  }
+  if (positions.length === 0) return;
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  const mesh = new THREE.Mesh(geom, atlasMaterial);
+  chunkMeshes.set(ck, mesh);
+  scene.add(mesh);
+}
+
+function rebuildDirty(x, z) {
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  rebuildChunk(cx, cz);
+  const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
+  if (lx === 0) rebuildChunk(cx - 1, cz);
+  if (lx === CHUNK - 1) rebuildChunk(cx + 1, cz);
+  if (lz === 0) rebuildChunk(cx, cz - 1);
+  if (lz === CHUNK - 1) rebuildChunk(cx, cz + 1);
+  if (lx === 0 && lz === 0) rebuildChunk(cx - 1, cz - 1);
+  if (lx === CHUNK - 1 && lz === 0) rebuildChunk(cx + 1, cz - 1);
+  if (lx === 0 && lz === CHUNK - 1) rebuildChunk(cx - 1, cz + 1);
+  if (lx === CHUNK - 1 && lz === CHUNK - 1) rebuildChunk(cx + 1, cz + 1);
+}
+
+function hasAllNeighbors(cx, cz) {
+  return chunks.has(chunkId(cx-1, cz)) && chunks.has(chunkId(cx+1, cz)) &&
+         chunks.has(chunkId(cx, cz-1)) && chunks.has(chunkId(cx, cz+1));
+}
+
+function updateChunks() {
+  const pcx = Math.floor(player.x / CHUNK), pcz = Math.floor(player.z / CHUNK);
+  const toGen = [];
+  for (let dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx++)
+    for (let dz = -LOAD_RADIUS; dz <= LOAD_RADIUS; dz++) {
+      const d2 = dx*dx + dz*dz;
+      if (d2 > LOAD_RADIUS * LOAD_RADIUS) continue;
+      const cx = pcx + dx, cz = pcz + dz;
+      if (!chunks.has(chunkId(cx, cz))) toGen.push({ cx, cz, d2 });
+    }
+  toGen.sort((a, b) => a.d2 - b.d2);
+  for (let i = 0; i < Math.min(2, toGen.length); i++) generateChunk(toGen[i].cx, toGen[i].cz);
+  const toMesh = [];
+  for (let dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx++)
+    for (let dz = -LOAD_RADIUS; dz <= LOAD_RADIUS; dz++) {
+      const d2 = dx*dx + dz*dz;
+      if (d2 > LOAD_RADIUS * LOAD_RADIUS) continue;
+      const cx = pcx + dx, cz = pcz + dz, ck = chunkId(cx, cz);
+      if (chunks.has(ck) && !chunkMeshes.has(ck) && hasAllNeighbors(cx, cz))
+        toMesh.push({ cx, cz, d2 });
+    }
+  toMesh.sort((a, b) => a.d2 - b.d2);
+  for (let i = 0; i < Math.min(2, toMesh.length); i++) rebuildChunk(toMesh[i].cx, toMesh[i].cz);
+  for (const [ck, entry] of chunks) {
+    const dx = entry.cx - pcx, dz = entry.cz - pcz;
+    if (dx*dx + dz*dz > UNLOAD_RADIUS * UNLOAD_RADIUS) {
+      const mesh = chunkMeshes.get(ck);
+      if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); chunkMeshes.delete(ck); }
+      chunks.delete(ck);
+    }
+  }
+}
+
+// ============================================================
+// PLAYER
+// ============================================================
+const player = {
+  x: 0.5, y: 30, z: 0.5, yaw: 0, pitch: 0,
+  vy: 0, onGround: false, fly: false, fallStartY: null,
+};
+function findSpawn() {
+  for (let r = 0; r < 25; r++)
+    for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) {
+      let y = 0;
+      while (y < 50 && getBlock(x, y, z) !== 0) y++;
+      if (y > 0 && isSolid(getBlock(x, y-1, z)) &&
+          getBlock(x, y, z) === 0 && getBlock(x, y+1, z) === 0)
+        return { x: x + 0.5, y, z: z + 0.5 };
+    }
+  return { x: 0.5, y: 25, z: 0.5 };
+}
+
+// ============================================================
+// INVENTORY
+// ============================================================
+const inventory = {
+  slots: new Array(45).fill(null),
+  selected: 0,
+};
+// Starter kit — enough for crafting table + stone pickaxe
+inventory.slots[27] = { type: 'plank', count: 8 };
+inventory.slots[28] = { type: 'stone', count: 3 };
+inventory.slots[29] = { type: 'food',  count: 5 };
+
+function isHotbarSlot(i) { return i >= 27 && i < 36; }
+function isMainSlot(i) { return i < 27; }
+function isCraftingSlot(i) { return i >= 36; }
+
+function invCount(type) {
+  let total = 0;
+  for (let i = 0; i < 36; i++) {
+    const s = inventory.slots[i];
+    if (s && s.type === type) total += s.count;
+  }
+  return total;
+}
+function invAdd(type, count) {
+  const maxStack = (ITEMS[type] && ITEMS[type].maxStack) || 64;
+  let remaining = count;
+  for (let i = 0; i < 36; i++) {
+    const s = inventory.slots[i];
+    if (s && s.type === type && s.count < maxStack) {
+      const take = Math.min(maxStack - s.count, remaining);
+      s.count += take; remaining -= take;
+      if (remaining <= 0) return 0;
+    }
+  }
+  for (let i = 0; i < 36; i++) {
+    if (!inventory.slots[i]) {
+      const take = Math.min(maxStack, remaining);
+      inventory.slots[i] = { type, count: take };
+      remaining -= take;
+      if (remaining <= 0) return 0;
+    }
+  }
+  return remaining;
+}
+function canFit(type, count) {
+  const maxStack = (ITEMS[type] && ITEMS[type].maxStack) || 64;
+  let space = 0;
+  for (let i = 0; i < 36; i++) {
+    const s = inventory.slots[i];
+    if (!s) space += maxStack;
+    else if (s.type === type) space += maxStack - s.count;
+    if (space >= count) return true;
+  }
+  return space >= count;
+}
+function findSlotWith(type) {
+  for (let i = 0; i < 36; i++) {
+    const s = inventory.slots[i];
+    if (s && s.type === type) return i;
+  }
+  return -1;
+}
+function currentTool() {
+  const s = inventory.slots[27 + inventory.selected];
+  if (!s) return null;
+  const def = ITEMS[s.type];
+  if (def && def.toolType) return def;
+  return null;
+}
+function currentDamage() {
+  const tool = currentTool();
+  return tool ? tool.damage : 4;
+}
+function updateWeaponDisplay() {
+  const el = document.getElementById('weapon');
+  const tool = currentTool();
+  if (tool) el.textContent = `${tool.icon || ''} ${tool.name} (${tool.damage} dmg)`;
+  else {
+    if (invCount('iron_sword') > 0) el.textContent = '⚔ Iron Sword (10 dmg)';
+    else if (invCount('stone_sword') > 0) el.textContent = '⚔ Stone Sword (7 dmg)';
+    else if (invCount('wood_sword') > 0) el.textContent = '🗡 Wooden Sword (5 dmg)';
+    else el.textContent = '✊ Fists (4 dmg)';
+  }
+}
+
+// ============================================================
+// RECIPES
+// ============================================================
+const RECIPES = [
+  { id: 'planks',      cost: { wood: 1 },                    result: { type: 'plank', count: 4 }, needs3x3: false },
+  { id: 'sticks',      cost: { plank: 2 },                   result: { type: 'sticks', count: 4 }, needs3x3: false },
+  { id: 'crafting',    cost: { plank: 4 },                   result: { type: 'crafting_table', count: 1 }, needs3x3: false },
+  { id: 'torch',       cost: { sticks: 1, coal: 1 },         result: { type: 'torch', count: 4 }, needs3x3: false },
+  { id: 'bed',         cost: { plank: 3 },                   result: { type: 'bed', count: 1 }, needs3x3: false },
+  { id: 'door',        cost: { plank: 6 },                   result: { type: 'door', count: 1 }, needs3x3: true },
+  { id: 'wood_sword',  cost: { plank: 1, sticks: 2 },        result: { type: 'wood_sword', count: 1 }, needs3x3: false },
+  { id: 'stone_sword', cost: { stone: 1, sticks: 2 },        result: { type: 'stone_sword', count: 1 }, needs3x3: false },
+  { id: 'iron_sword',  cost: { iron_ingot: 1, sticks: 2 },   result: { type: 'iron_sword', count: 1 }, needs3x3: false },
+  { id: 'wood_pick',   cost: { plank: 3, sticks: 2 },        result: { type: 'wood_pickaxe', count: 1 }, needs3x3: true },
+  { id: 'stone_pick',  cost: { stone: 3, sticks: 2 },        result: { type: 'stone_pickaxe', count: 1 }, needs3x3: true },
+  { id: 'iron_pick',   cost: { iron_ingot: 3, sticks: 2 },   result: { type: 'iron_pickaxe', count: 1 }, needs3x3: true },
+  { id: 'wood_axe',    cost: { plank: 3, sticks: 2 },        result: { type: 'wood_axe', count: 1 }, needs3x3: true },
+  { id: 'stone_axe',   cost: { stone: 3, sticks: 2 },        result: { type: 'stone_axe', count: 1 }, needs3x3: true },
+  { id: 'iron_axe',    cost: { iron_ingot: 3, sticks: 2 },   result: { type: 'iron_axe', count: 1 }, needs3x3: true },
+  { id: 'wood_shovel', cost: { plank: 1, sticks: 2 },        result: { type: 'wood_shovel', count: 1 }, needs3x3: false },
+  { id: 'stone_shovel',cost: { stone: 1, sticks: 2 },        result: { type: 'stone_shovel', count: 1 }, needs3x3: false },
+  { id: 'iron_shovel', cost: { iron_ingot: 1, sticks: 2 },   result: { type: 'iron_shovel', count: 1 }, needs3x3: false },
+];
+
+let craftingGridSize = 2;
+let uiOpen = false;
+let recipeBookOpen = false;
+
+function getActiveCraftSlots() {
+  const s = craftingGridSize === 2 ? 4 : 9;
+  const out = [];
+  for (let i = 0; i < s; i++) out.push(36 + i);
+  return out;
+}
+
+function matchRecipe() {
+  const counts = {};
+  let total = 0;
+  const active = getActiveCraftSlots();
+  for (const idx of active) {
+    const s = inventory.slots[idx];
+    if (s) { counts[s.type] = (counts[s.type] || 0) + s.count; total += s.count; }
+  }
+  if (total === 0) return null;
+  for (const r of RECIPES) {
+    if (r.needs3x3 && craftingGridSize < 3) continue;
+    let recipeTotal = 0;
+    for (const c of Object.values(r.cost)) recipeTotal += c;
+    if (total !== recipeTotal) continue;
+    let match = true;
+    for (const [type, count] of Object.entries(r.cost)) {
+      if (counts[type] !== count) { match = false; break; }
+    }
+    if (match) return r;
+  }
+  return null;
+}
+
+function craftCurrent() {
+  const r = matchRecipe();
+  if (!r) return false;
+  for (const [type, count] of Object.entries(r.cost)) {
+    let remaining = count;
+    const active = getActiveCraftSlots();
+    for (const idx of active) {
+      if (remaining <= 0) break;
+      const s = inventory.slots[idx];
+      if (s && s.type === type) {
+        const take = Math.min(s.count, remaining);
+        s.count -= take; remaining -= take;
+        if (s.count <= 0) inventory.slots[idx] = null;
+      }
+    }
+  }
+  const leftover = invAdd(r.result.type, r.result.count);
+  if (leftover > 0) toast(`Inventory full — ${leftover} dropped`);
+  toast(`Crafted ${ITEMS[r.result.type].name}!`);
+  onInventoryChange();
+  return true;
+}
+
+// ============================================================
+// SURVIVAL STATE
+// ============================================================
+const survival = {
+  health: 20, maxHealth: 20,
+  hunger: 20, maxHunger: 20,
+  damageCooldown: 0, hungerTimer: 0, starveTimer: 0, regenTimer: 0,
+  dead: false,
+};
+let worldTime = 0;
+
+const toastsEl = document.getElementById('toasts');
+function toast(msg, duration = 2200) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  toastsEl.appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+function damage(amount) {
+  if (survival.dead || survival.damageCooldown > 0) return;
+  survival.health -= amount;
+  survival.damageCooldown = 0.6;
+  const flash = document.getElementById('damage-flash');
+  flash.style.opacity = '0.5';
+  setTimeout(() => flash.style.opacity = '0', 80);
+  updateHealthBar();
+  if (survival.health <= 0) { survival.health = 0; die(); }
+}
+function die() {
+  survival.dead = true;
+  document.getElementById('death-stats').textContent = 'Survived ' + Math.floor(worldTime) + 's';
+  document.getElementById('death-screen').style.display = 'flex';
+  document.exitPointerLock?.();
+  if (uiOpen) closeInventory();
+}
+window.respawnFromUI = function() {
+  survival.dead = false;
+  survival.health = survival.maxHealth;
+  survival.hunger = survival.maxHunger;
+  survival.damageCooldown = 1.5;
+  if (invCount('food') < 3) invAdd('food', 3 - invCount('food'));
+  const sp = findSpawn();
+  player.x = sp.x; player.y = sp.y; player.z = sp.z;
+  player.vy = 0; player.fallStartY = null;
+  document.getElementById('death-screen').style.display = 'none';
+  updateHealthBar(); updateHungerBar(); onInventoryChange();
+  setTimeout(() => { try { canvas.requestPointerLock(); } catch(e) {} }, 50);
+};
+
+function updateHealthBar() {
+  document.getElementById('health-fill').style.width = (survival.health / survival.maxHealth) * 100 + '%';
+}
+function updateHungerBar() {
+  document.getElementById('hunger-fill').style.width = (survival.hunger / survival.maxHunger) * 100 + '%';
+}
+function updateFoodDisplay() {
+  document.getElementById('food-count').textContent = invCount('food');
+}
+
+function updateSurvival(dt) {
+  if (survival.dead) return;
+  if (survival.damageCooldown > 0) survival.damageCooldown -= dt;
+  const sprinting = keys['ShiftLeft'] && !player.fly;
+  const drainPerSec = sprinting ? 0.25 : 0.05;
+  survival.hungerTimer += dt;
+  if (survival.hungerTimer > 1 / drainPerSec) {
+    survival.hungerTimer = 0;
+    if (survival.hunger > 0) { survival.hunger--; updateHungerBar(); }
+  }
+  if (survival.hunger === 0) {
+    survival.starveTimer += dt;
+    if (survival.starveTimer > 6) { survival.starveTimer = 0; damage(1); }
+  } else survival.starveTimer = 0;
+  if (survival.hunger >= 15 && survival.health < survival.maxHealth) {
+    survival.regenTimer += dt;
+    if (survival.regenTimer > 3) {
+      survival.regenTimer = 0;
+      survival.health = Math.min(survival.maxHealth, survival.health + 1);
+      updateHealthBar();
+    }
+  } else survival.regenTimer = 0;
+
+  const warn = document.getElementById('hunger-warning');
+  const foodCount = invCount('food');
+  if (survival.hunger <= 6 && foodCount > 0) {
+    warn.style.display = 'block';
+    warn.innerHTML = `HUNGRY (${survival.hunger}/20)<br><span style="font-size:14px">Select food slot + RMB to eat (${foodCount} food)</span>`;
+  } else if (survival.hunger <= 3 && foodCount === 0) {
+    warn.style.display = 'block';
+    warn.innerHTML = `STARVING<br><span style="font-size:14px">Break leaves or kill a pig!</span>`;
+  } else {
+    warn.style.display = 'none';
+  }
+}
+
+// ============================================================
+// EATING
+// ============================================================
+function eatFoodFromSlot() {
+  if (survival.dead) return;
+  const slotIdx = 27 + inventory.selected;
+  const slot = inventory.slots[slotIdx];
+  if (!slot || slot.type !== 'food') return;
+  if (survival.hunger >= survival.maxHunger) {
+    toast(`Not hungry — hunger is full (${survival.hunger}/20).`);
+    return;
+  }
+  const before = survival.hunger;
+  slot.count--;
+  if (slot.count <= 0) inventory.slots[slotIdx] = null;
+  survival.hunger = Math.min(survival.maxHunger, survival.hunger + 6);
+  const gained = survival.hunger - before;
+  updateHungerBar(); onInventoryChange();
+  toast(`Ate 🍎 (+${gained} hunger)`);
+}
+
+// ============================================================
+// SLEEP
+// ============================================================
+let sleeping = false, sleepTimer = 0, sleepZombiesCleared = false;
+function trySleep() {
+  if (sleeping) return;
+  if (!isNight()) { toast('You can only sleep at night! ☀'); return; }
+  sleeping = true; sleepTimer = 0; sleepZombiesCleared = false;
+  const overlay = document.getElementById('sleep-overlay');
+  overlay.style.display = 'flex'; overlay.style.opacity = '0';
+  for (const k in keys) delete keys[k];
+  document.exitPointerLock?.();
+  if (uiOpen) closeInventory();
+}
+
+// ============================================================
+// SLOT RENDERING
+// ============================================================
+function renderSlotContent(slotEl, slot, showKey, keyNum) {
+  slotEl.innerHTML = '';
+  slotEl.title = '';
+  if (slot) {
+    const def = ITEMS[slot.type];
+    if (def) {
+      if (def.blockNum) {
+        const blockDef = BLOCKS[def.blockNum];
+        const tile = blockDef.top || blockDef.all;
+        const c = document.createElement('canvas');
+        c.width = 16; c.height = 16;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(atlasTexture.image, tile[0]*TILE, tile[1]*TILE, TILE, TILE, 0, 0, 16, 16);
+        const bg = document.createElement('div');
+        bg.className = 'slot-icon-bg';
+        bg.style.backgroundImage = `url(${c.toDataURL()})`;
+        slotEl.appendChild(bg);
+      } else if (def.icon) {
+        const em = document.createElement('div');
+        em.className = 'slot-emoji';
+        em.textContent = def.icon;
+        slotEl.appendChild(em);
+      }
+      slotEl.title = def.name + (slot.count > 1 ? ` ×${slot.count}` : '');
+    }
+    if (slot.count > 1) {
+      const count = document.createElement('div');
+      count.className = 'slot-count';
+      count.textContent = slot.count;
+      slotEl.appendChild(count);
+    }
+  }
+  if (showKey) {
+    const key = document.createElement('div');
+    key.className = 'slot-key';
+    key.textContent = keyNum;
+    slotEl.appendChild(key);
+  }
+}
+
+function updateHotbar() {
+  const el = document.getElementById('hotbar');
+  el.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const slotData = inventory.slots[27 + i];
+    const slotEl = document.createElement('div');
+    slotEl.className = 'slot' + (i === inventory.selected ? ' active' : '');
+    renderSlotContent(slotEl, slotData, true, i + 1);
+    el.appendChild(slotEl);
+  }
+}
+
+// ============================================================
+// INVENTORY UI
+// ============================================================
+let heldStack = null;
+const invScreen = document.getElementById('inventory-screen');
+const heldEl = document.getElementById('held-item');
+
+function renderSlotElement(index, showKey = false, keyNum = 0) {
+  const slotData = inventory.slots[index];
+  const el = document.createElement('div');
+  el.className = 'slot inv-slot';
+  renderSlotContent(el, slotData, showKey, keyNum);
+  el.addEventListener('mousedown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    handleSlotClick(index, e.button === 2, e.shiftKey);
+  });
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  return el;
+}
+
+function renderInventory() {
+  // Crafting grid (2x2 or 3x3)
+  const cg = document.getElementById('crafting-grid');
+  cg.innerHTML = '';
+  cg.style.gridTemplateColumns = `repeat(${craftingGridSize}, 52px)`;
+  document.getElementById('crafting-title').textContent = `Crafting (${craftingGridSize}×${craftingGridSize})`;
+  const slotsToShow = craftingGridSize === 2 ? 4 : 9;
+  for (let i = 0; i < slotsToShow; i++) cg.appendChild(renderSlotElement(36 + i));
+
+  // Result
+  const resultEl = document.getElementById('crafting-result');
+  resultEl.innerHTML = '';
+  const recipe = matchRecipe();
+  if (recipe) {
+    renderSlotContent(resultEl, { type: recipe.result.type, count: recipe.result.count }, false, 0);
+    resultEl.style.cursor = 'pointer';
+    resultEl.onclick = () => craftCurrent();
+  } else {
+    resultEl.style.cursor = 'default';
+    resultEl.onclick = null;
+  }
+
+  // Main inventory
+  const mainEl = document.getElementById('inv-main');
+  mainEl.innerHTML = '';
+  for (let i = 0; i < 27; i++) mainEl.appendChild(renderSlotElement(i));
+
+  // Hotbar
+  const hbEl = document.getElementById('inv-hotbar-grid');
+  hbEl.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const el = renderSlotElement(27 + i, true, i + 1);
+    if (i === inventory.selected) el.classList.add('active');
+    hbEl.appendChild(el);
+  }
+  updateHeldItem();
+}
+
+function updateHeldItem() {
+  if (!heldStack) { heldEl.style.display = 'none'; heldEl.innerHTML = ''; return; }
+  heldEl.style.display = 'block';
+  heldEl.innerHTML = '';
+  renderSlotContent(heldEl, heldStack, false, 0);
+}
+
+function onInventoryChange() {
+  updateHotbar(); updateFoodDisplay(); updateWeaponDisplay();
+  if (uiOpen) renderInventory();
+  if (recipeBookOpen) renderRecipeBook();
+}
+
+function handleSlotClick(index, isRightClick, shiftHeld) {
+  // Only allow interacting with active crafting slots
+  if (isCraftingSlot(index)) {
+    const offset = index - 36;
+    const maxOffset = craftingGridSize === 2 ? 3 : 8;
+    if (offset > maxOffset) return;
+  }
+  const slot = inventory.slots[index];
+  if (shiftHeld && !heldStack && slot) { quickMove(index); onInventoryChange(); return; }
+  if (!heldStack) {
+    if (!slot) return;
+    if (isRightClick) {
+      const half = Math.ceil(slot.count / 2);
+      heldStack = { type: slot.type, count: half };
+      slot.count -= half;
+      if (slot.count <= 0) inventory.slots[index] = null;
+    } else {
+      heldStack = slot; inventory.slots[index] = null;
+    }
+  } else {
+    if (!slot) {
+      if (isRightClick) {
+        inventory.slots[index] = { type: heldStack.type, count: 1 };
+        heldStack.count--;
+        if (heldStack.count <= 0) heldStack = null;
+      } else {
+        inventory.slots[index] = heldStack; heldStack = null;
+      }
+    } else if (slot.type === heldStack.type) {
+      const maxStack = (ITEMS[slot.type] && ITEMS[slot.type].maxStack) || 64;
+      const space = maxStack - slot.count;
+      const amount = isRightClick ? Math.min(1, space) : Math.min(space, heldStack.count);
+      if (amount > 0) {
+        slot.count += amount; heldStack.count -= amount;
+        if (heldStack.count <= 0) heldStack = null;
+      }
+    } else if (!isRightClick) {
+      const temp = slot;
+      inventory.slots[index] = heldStack; heldStack = temp;
+    }
+  }
+  onInventoryChange();
+}
+
+function quickMove(fromIndex) {
+  const fromSlot = inventory.slots[fromIndex];
+  if (!fromSlot) return;
+  const maxStack = (ITEMS[fromSlot.type] && ITEMS[fromSlot.type].maxStack) || 64;
+  let rangeStart, rangeEnd;
+  if (isHotbarSlot(fromIndex)) { rangeStart = 0; rangeEnd = 27; }
+  else if (isMainSlot(fromIndex)) { rangeStart = 27; rangeEnd = 36; }
+  else { rangeStart = 0; rangeEnd = 36; }
+  for (let i = rangeStart; i < rangeEnd && fromSlot.count > 0; i++) {
+    const s = inventory.slots[i];
+    if (s && s.type === fromSlot.type && s.count < maxStack) {
+      const take = Math.min(maxStack - s.count, fromSlot.count);
+      s.count += take; fromSlot.count -= take;
+    }
+  }
+  if (fromSlot.count > 0) {
+    for (let i = rangeStart; i < rangeEnd && fromSlot.count > 0; i++) {
+      if (!inventory.slots[i]) {
+        inventory.slots[i] = { type: fromSlot.type, count: fromSlot.count };
+        fromSlot.count = 0;
+      }
+    }
+  }
+  if (fromSlot.count <= 0) inventory.slots[fromIndex] = null;
+}
+
+function returnGridToInventory() {
+  for (let i = 36; i < 45; i++) {
+    if (inventory.slots[i]) {
+      invAdd(inventory.slots[i].type, inventory.slots[i].count);
+      inventory.slots[i] = null;
+    }
+  }
+}
+
+function openInventory(gridSize) {
+  if (survival.dead || sleeping) return;
+  returnGridToInventory();
+  craftingGridSize = gridSize;
+  uiOpen = true;
+  invScreen.style.display = 'flex';
+  renderInventory();
+  document.exitPointerLock?.();
+}
+function closeInventory() {
+  if (!uiOpen) return;
+  returnGridToInventory();
+  uiOpen = false;
+  recipeBookOpen = false;
+  invScreen.style.display = 'none';
+  document.getElementById('recipe-book').style.display = 'none';
+  if (heldStack) {
+    const remaining = invAdd(heldStack.type, heldStack.count);
+    if (remaining > 0) toast(`Inventory full — ${remaining} lost`);
+    heldStack = null;
+  }
+  onInventoryChange();
+  if (!survival.dead && !sleeping) {
+    setTimeout(() => { try { canvas.requestPointerLock(); } catch(e) {} }, 50);
+  }
+}
+
+invScreen.addEventListener('mousedown', (e) => {
+  if (e.target === invScreen) closeInventory();
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (heldStack) {
+    heldEl.style.left = (e.clientX - 24) + 'px';
+    heldEl.style.top = (e.clientY - 24) + 'px';
+  }
+});
+
+// ============================================================
+// RECIPE BOOK
+// ============================================================
+function renderRecipeBook() {
+  const list = document.getElementById('recipe-list');
+  list.innerHTML = '';
+  RECIPES.forEach(r => {
+    const row = document.createElement('div');
+    const canMakeNow = Object.entries(r.cost).every(([t, c]) => invCount(t) >= c);
+    const gridTooSmall = r.needs3x3 && craftingGridSize < 3;
+    row.className = 'recipe-row ' + (canMakeNow ? (gridTooSmall ? 'need-table' : 'affordable') : 'unavailable');
+
+    const resultDef = ITEMS[r.result.type];
+    const costStr = Object.entries(r.cost).map(([t, c]) => `${c}× ${ITEMS[t]?.name || t}`).join(' + ');
+
+    const label = document.createElement('div');
+    label.className = 'recipe-label';
+    label.innerHTML = `<b>${resultDef.icon || ''} ${resultDef.name}${r.result.count > 1 ? ' ×' + r.result.count : ''}</b>
+      <div class="recipe-cost">${costStr}${r.needs3x3 ? ' · <span style="color:#fa5">needs 3×3</span>' : ''}</div>`;
+
+    const btn = document.createElement('button');
+    btn.className = 'recipe-fill-btn';
+    btn.textContent = 'Fill';
+    btn.disabled = !canMakeNow || gridTooSmall;
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      fillFromRecipe(r);
+    };
+    row.appendChild(label);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+
+function fillFromRecipe(r) {
+  const active = getActiveCraftSlots();
+  let total = 0;
+  for (const c of Object.values(r.cost)) total += c;
+  if (total > active.length) { toast('Requires 3×3 crafting table'); return; }
+
+  // Clear grid
+  for (const idx of active) {
+    if (inventory.slots[idx]) {
+      invAdd(inventory.slots[idx].type, inventory.slots[idx].count);
+      inventory.slots[idx] = null;
+    }
+  }
+
+  // Move items to grid
+  let slotPtr = 0;
+  for (const [type, count] of Object.entries(r.cost)) {
+    let remaining = count;
+    for (let i = 0; i < 36 && remaining > 0; i++) {
+      const s = inventory.slots[i];
+      if (s && s.type === type) {
+        const take = Math.min(s.count, remaining);
+        s.count -= take; remaining -= take;
+        if (s.count <= 0) inventory.slots[i] = null;
+      }
+    }
+    if (remaining > 0) { toast(`Missing ${ITEMS[type]?.name || type}`); onInventoryChange(); return; }
+    // Place all in one grid cell
+    inventory.slots[active[slotPtr]] = { type, count };
+    slotPtr++;
+  }
+
+  onInventoryChange();
+  toast('Grid filled! Click result to craft.');
+}
+
+document.getElementById('recipe-book-btn').addEventListener('click', () => {
+  recipeBookOpen = !recipeBookOpen;
+  document.getElementById('recipe-book').style.display = recipeBookOpen ? 'flex' : 'none';
+  if (recipeBookOpen) renderRecipeBook();
+});
+document.getElementById('recipe-book').addEventListener('mousedown', (e) => {
+  if (e.target.id === 'recipe-book') {
+    recipeBookOpen = false;
+    document.getElementById('recipe-book').style.display = 'none';
+  }
+});
+
+// ============================================================
+// INPUT
+// ============================================================
+const canvas = renderer.domElement;
+const clickHint = document.getElementById('click-hint');
+const keys = {};
+const mining = { lmbHeld: false, target: null, progress: 0, shownNeedTool: false };
+
+canvas.addEventListener('click', (e) => {
+  if (uiOpen || sleeping) return;
+  if (survival.dead) return;
+  if (document.pointerLockElement !== canvas) {
+    try { canvas.requestPointerLock(); } catch(e) {}
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  if (uiOpen || sleeping) { clickHint.style.display = 'none'; return; }
+  clickHint.style.display = locked ? 'none' : 'block';
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (uiOpen) return;
+  if (document.pointerLockElement !== canvas || survival.dead) return;
+  player.yaw -= e.movementX * 0.002;
+  player.pitch -= e.movementY * 0.002;
+  const mp = Math.PI / 2 - 0.01;
+  player.pitch = Math.max(-mp, Math.min(mp, player.pitch));
+});
+
+addEventListener('keydown', (e) => {
+  if (sleeping) return;
+  if (recipeBookOpen && e.code === 'Escape') {
+    recipeBookOpen = false;
+    document.getElementById('recipe-book').style.display = 'none';
+    return;
+  }
+  if (survival.dead && e.code !== 'Escape') return;
+  if (e.code === 'KeyE') {
+    if (uiOpen) closeInventory(); else openInventory(2);
+    return;
+  }
+  if (uiOpen) {
+    if (e.code === 'Escape') closeInventory();
+    return;
+  }
+  keys[e.code] = true;
+  if (e.code === 'KeyG') { player.fly = !player.fly; player.vy = 0; }
+  if (e.code.startsWith('Digit')) {
+    const n = parseInt(e.code.slice(5));
+    if (n >= 1 && n <= 9) { inventory.selected = n - 1; updateHotbar(); updateWeaponDisplay(); }
+  }
+});
+addEventListener('keyup', (e) => keys[e.code] = false);
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+canvas.addEventListener('mousedown', (e) => {
+  if (uiOpen || sleeping) return;
+  if (document.pointerLockElement !== canvas || survival.dead) return;
+  if (e.button === 0) {
+    // Try to attack a mob first
+    const mob = findMobInCrosshair();
+    if (mob) { attackMob(mob); return; }
+    // Otherwise start mining
+    mining.lmbHeld = true;
+    mining.target = null;
+    mining.progress = 0;
+    mining.shownNeedTool = false;
+  } else if (e.button === 2) {
+    rightClickAction();
+  }
+});
+canvas.addEventListener('mouseup', (e) => {
+  if (e.button === 0) { mining.lmbHeld = false; mining.progress = 0; mining.target = null; }
+});
+canvas.addEventListener('mouseleave', () => {
+  mining.lmbHeld = false; mining.progress = 0; mining.target = null;
+});
+
+// ============================================================
+// RMB: Food > Bed > Door > Place block
+// ============================================================
+function rightClickAction() {
+  const slot = inventory.slots[27 + inventory.selected];
+
+  // 1. Food
+  if (slot && slot.type === 'food') {
+    eatFoodFromSlot();
+    return;
+  }
+
+  // 2. Look at bed → sleep
+  const t = getTargetBlock();
+  if (t) {
+    const [bx, by, bz] = t.block;
+    const blockType = getBlock(bx, by, bz);
+    if (blockType === 12) { trySleep(); return; }
+    // 3. Door → toggle
+    if (blockType === 19) { setBlock(bx, by, bz, 20); toast('Door opened'); return; }
+    if (blockType === 20) { setBlock(bx, by, bz, 19); toast('Door closed'); return; }
+    // 3.5. Crafting table → open 3x3 UI
+    if (blockType === 13) { openInventory(3); return; }
+  }
+
+  // 4. Place block
+  placeAction();
+}
+
+// ============================================================
+// PHYSICS
+// ============================================================
+function collides(px, py, pz) {
+  const r = 0.3;
+  const x0 = Math.floor(px - r), x1 = Math.floor(px + r);
+  const y0 = Math.floor(py), y1 = Math.floor(py + 1.8);
+  const z0 = Math.floor(pz - r), z1 = Math.floor(pz + r);
+  for (let bx = x0; bx <= x1; bx++)
+    for (let by = y0; by <= y1; by++)
+      for (let bz = z0; bz <= z1; bz++)
+        if (isSolid(getBlock(bx, by, bz))) {
+          if (px + r > bx && px - r < bx + 1 &&
+              py + 1.8 > by && py < by + 1 &&
+              pz + r > bz && pz - r < bz + 1) return true;
+        }
+  return false;
+}
+
+function tryMove(dx, dy, dz) {
+  if (dx && !collides(player.x + dx, player.y, player.z)) player.x += dx;
+  if (dz && !collides(player.x, player.y, player.z + dz)) player.z += dz;
+  if (dy) {
+    if (!collides(player.x, player.y + dy, player.z)) {
+      player.y += dy;
+      if (dy < 0 && !player.fly) player.onGround = false;
+    } else {
+      if (dy < 0) { player.y = Math.ceil(player.y + dy); if (!player.fly) player.onGround = true; }
+      if (!player.fly) player.vy = 0;
+    }
+  }
+}
+
+function updatePlayer(dt) {
+  if (survival.dead || uiOpen) return;
+  const speed = player.fly ? 12 : (keys['ShiftLeft'] ? 9 : 6);
+  const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+  const fx = -sinY, fz = -cosY, rx = cosY, rz = -sinY;
+  let mvx = 0, mvz = 0;
+  if (keys['KeyW']) { mvx += fx; mvz += fz; }
+  if (keys['KeyS']) { mvx -= fx; mvz -= fz; }
+  if (keys['KeyD']) { mvx += rx; mvz += rz; }
+  if (keys['KeyA']) { mvx -= rx; mvz -= rz; }
+  const ml = Math.hypot(mvx, mvz);
+  if (ml > 0) { mvx = mvx / ml * speed * dt; mvz = mvz / ml * speed * dt; }
+  if (player.fly) {
+    let dy = 0;
+    if (keys['Space']) dy += speed * dt;
+    if (keys['ControlLeft']) dy -= speed * dt;
+    player.vy = 0; tryMove(mvx, dy, mvz); player.fallStartY = null;
+  } else {
+    player.vy -= 25 * dt;
+    if (player.vy < -12) player.vy = -12;
+    if (keys['Space'] && player.onGround) { player.vy = 8.5; player.onGround = false; }
+    tryMove(mvx, player.vy * dt, mvz);
+    if (player.onGround) {
+      if (player.fallStartY !== null) {
+        const fall = player.fallStartY - player.y;
+        if (fall > 4.5) damage(Math.max(1, Math.floor(fall - 4)));
+        player.fallStartY = null;
+      }
+    } else {
+      if (player.fallStartY === null) player.fallStartY = player.y;
+      else if (player.y > player.fallStartY) player.fallStartY = player.y;
+    }
+  }
+  if (player.y < -5) {
+    const sx = Math.floor(player.x), sz = Math.floor(player.z);
+    for (let y = 100; y >= 0; y--)
+      if (isSolid(getBlock(sx, y, sz))) { player.y = y + 1; player.vy = 0; break; }
+  }
+}
+
+// ============================================================
+// RAYCAST
+// ============================================================
+function getTargetBlock() {
+  camera.updateMatrixWorld();
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+  const dx = dir.x, dy = dir.y, dz = dir.z;
+  let vx = Math.floor(ox), vy = Math.floor(oy), vz = Math.floor(oz);
+  const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
+  const INF = Infinity;
+  let tMaxX = dx ? ((vx + (dx > 0 ? 1 : 0)) - ox) / dx : INF;
+  let tMaxY = dy ? ((vy + (dy > 0 ? 1 : 0)) - oy) / dy : INF;
+  let tMaxZ = dz ? ((vz + (dz > 0 ? 1 : 0)) - oz) / dz : INF;
+  const tDeltaX = dx ? Math.abs(1 / dx) : INF;
+  const tDeltaY = dy ? Math.abs(1 / dy) : INF;
+  const tDeltaZ = dz ? Math.abs(1 / dz) : INF;
+  let t = 0, face = null;
+  for (let i = 0; i < 200; i++) {
+    if (getBlock(vx, vy, vz) !== 0) return { block: [vx, vy, vz], face };
+    if (tMaxX < tMaxY && tMaxX < tMaxZ) {
+      t = tMaxX; tMaxX += tDeltaX; vx += stepX; face = [-stepX, 0, 0];
+    } else if (tMaxY < tMaxZ) {
+      t = tMaxY; tMaxY += tDeltaY; vy += stepY; face = [0, -stepY, 0];
+    } else {
+      t = tMaxZ; tMaxZ += tDeltaZ; vz += stepZ; face = [0, 0, -stepZ];
+    }
+    if (t > 6) return null;
+  }
+  return null;
+}
+
+// ============================================================
+// HIGHLIGHT
+// ============================================================
+const highlight = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)),
+  new THREE.LineBasicMaterial({ color: 0x000000 })
+);
+highlight.visible = false;
+scene.add(highlight);
+
+function updateHighlight() {
+  if (survival.dead || uiOpen || sleeping) { highlight.visible = false; return; }
+  const t = getTargetBlock();
+  if (t) {
+    highlight.position.set(t.block[0] + 0.5, t.block[1] + 0.5, t.block[2] + 0.5);
+    highlight.visible = true;
+  } else highlight.visible = false;
+}
+
+// ============================================================
+// MINING
+// ============================================================
+const miningBar = document.getElementById('mining-bar');
+const miningFill = document.getElementById('mining-fill');
+
+function updateMining(dt) {
+  if (!mining.lmbHeld || uiOpen || sleeping) {
+    miningBar.style.display = 'none';
+    return;
+  }
+  const t = getTargetBlock();
+  if (!t) {
+    mining.progress = 0; mining.target = null;
+    miningBar.style.display = 'none';
+    return;
+  }
+  const key = `${t.block[0]},${t.block[1]},${t.block[2]}`;
+  if (key !== mining.target) {
+    mining.target = key; mining.progress = 0;
+    mining.shownNeedTool = false;
+  }
+  const type = getBlock(...t.block);
+  const info = BLOCK_MINING[type];
+  if (!info || info.hardness === Infinity) {
+    mining.progress = 0;
+    miningBar.style.display = 'none';
+    return;
+  }
+  const tool = currentTool();
+  if (info.requires && (!tool || tool.toolType !== info.requires)) {
+    mining.progress = 0;
+    if (!mining.shownNeedTool) {
+      toast(`Need a ${info.requires} to break this!`, 1800);
+      mining.shownNeedTool = true;
+    }
+    miningBar.style.display = 'none';
+    return;
+  }
+  mining.shownNeedTool = false;
+  const speed = tool && tool.toolType === info.tool ? tool.speed : 1;
+  mining.progress += dt * speed / info.hardness;
+  miningBar.style.display = 'block';
+  miningFill.style.width = Math.min(100, mining.progress * 100) + '%';
+
+  if (mining.progress >= 1) {
+    breakBlockNow(t.block);
+    mining.progress = 0; mining.target = null;
+    miningBar.style.display = 'none';
+  }
+}
+
+function breakBlockNow([bx, by, bz]) {
+  const type = getBlock(bx, by, bz);
+  if (type === 0 || type === 11) return;
+
+  // Door: breaking it drops door item
+  if (type === 19 || type === 20) {
+    setBlock(bx, by, bz, 0);
+    if (canFit('door', 1)) invAdd('door', 1);
+    onInventoryChange();
+    return;
+  }
+
+  // Ore drops
+  let drop = BLOCK_NUM_TO_NAME[type];
+  let dropCount = 1;
+  if (ORE_DROPS[type]) {
+    drop = ORE_DROPS[type];
+    dropCount = 1;
+  }
+  // Coal ore with no tool requirement check? Ores require pickaxe (handled by requires)
+  if (type === 18) { // torch — drops torch item
+    drop = 'torch';
+  }
+
+  // Check inventory space
+  if (drop && !canFit(drop, dropCount)) {
+    toast('Inventory full!');
+    return;
+  }
+
+  setBlock(bx, by, bz, 0);
+  if (drop) invAdd(drop, dropCount);
+
+  // Food drops
+  let gotFood = false;
+  if (type === 5 && Math.random() < 0.40) { if (invAdd('food', 1) === 0) gotFood = true; }
+  if (type === 1 && Math.random() < 0.25) { if (invAdd('food', 1) === 0) gotFood = true; }
+  if (gotFood) toast('+1 🍎 food drop!', 1500);
+
+  onInventoryChange();
+}
+
+// ============================================================
+// MOB INTERACTION
+// ============================================================
+function findMobInCrosshair() {
+  camera.updateMatrixWorld();
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const origin = camera.position.clone();
+  let best = null, bestDist = 4;
+  const allTargets = [...mobs, ...pigs];
+  for (const m of allTargets) {
+    if (m.hp <= 0) continue;
+    const pos = new THREE.Vector3(m.x, m.y + (m === m.hp ? 0.9 : 0.5), m.z);
+    // Adjust for pig height
+    pos.y = m.y + (m.big ? 0.9 : 0.5);
+    const toM = pos.clone().sub(origin);
+    const dist = toM.length();
+    if (dist > bestDist) continue;
+    if (toM.normalize().dot(dir) > 0.9) { best = m; bestDist = dist; }
+  }
+  return best;
+}
+function attackMob(mob) {
+  mob.hp -= currentDamage();
+  mob.hurtTimer = 0.3;
+}
+
+// ============================================================
+// PLACE BLOCK
+// ============================================================
+function placeAction() {
+  const slot = inventory.slots[27 + inventory.selected];
+  if (!slot) return;
+  const blockType = BLOCK_NAME_TO_NUM[slot.type];
+  if (!blockType) return;
+  const t = getTargetBlock();
+  if (!t || !t.face) return;
+  const nx = t.block[0] + t.face[0];
+  const ny = t.block[1] + t.face[1];
+  const nz = t.block[2] + t.face[2];
+  if (getBlock(nx, ny, nz) !== 0) return;
+  const r = 0.3, px = player.x, py = player.y, pz = player.z;
+  const overlaps = (px + r > nx && px - r < nx + 1 &&
+                    py + 1.8 > ny && py < ny + 1 &&
+                    pz + r > nz && pz - r < nz + 1);
+  // Torches don't block player
+  if (overlaps && blockType !== 18) return;
+  slot.count--;
+  if (slot.count <= 0) inventory.slots[27 + inventory.selected] = null;
+  setBlock(nx, ny, nz, blockType);
+  onInventoryChange();
+}
+
+// ============================================================
+// MOBS (zombies)
+// ============================================================
+const mobs = [];
+const mobTexture = (() => {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a7a3a'; ctx.fillRect(0, 0, 16, 16);
+  ctx.fillStyle = '#2a5a2a'; ctx.fillRect(0, 0, 16, 5);
+  ctx.fillStyle = '#000'; ctx.fillRect(2, 2, 2, 2); ctx.fillRect(12, 2, 2, 2);
+  ctx.fillStyle = '#111'; ctx.fillRect(5, 8, 6, 1);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  return tex;
+})();
+const MAX_ZOMBIES = 3, ZOMBIE_GRACE_TIME = 360;
+
+function spawnMob(x, y, z) {
+  if (mobs.filter(m => m.hp > 0).length >= MAX_ZOMBIES) return;
+  const geom = new THREE.BoxGeometry(0.6, 1.8, 0.6);
+  const mat = new THREE.MeshLambertMaterial({ map: mobTexture });
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(x, y + 0.9, z);
+  scene.add(mesh);
+  mobs.push({ mesh, x, y, z, vy: 0, hp: 20, damageCd: 0, hurtTimer: 0, big: true });
+}
+
+let mobSpawnTimer = 0;
+function updateMobs(dt) {
+  if (!isNight()) {
+    for (let i = mobs.length - 1; i >= 0; i--) {
+      const m = mobs[i];
+      scene.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh.material.dispose();
+      mobs.splice(i, 1);
+    }
+    return;
+  }
+  mobSpawnTimer -= dt;
+  if (mobSpawnTimer <= 0 && !survival.dead && worldTime > ZOMBIE_GRACE_TIME) {
+    mobSpawnTimer = 5 + Math.random() * 5;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 14 + Math.random() * 10;
+    const sx = Math.floor(player.x + Math.cos(angle) * dist);
+    const sz = Math.floor(player.z + Math.sin(angle) * dist);
+    for (let y = 60; y >= 1; y--) {
+      if (isSolid(getBlock(sx, y, sz)) && getBlock(sx, y+1, sz) === 0 && getBlock(sx, y+2, sz) === 0) {
+        spawnMob(sx + 0.5, y + 1, sz + 0.5); break;
+      }
+    }
+  }
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    const m = mobs[i];
+    if (m.hp <= 0) { scene.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh.material.dispose(); mobs.splice(i, 1); continue; }
+    const dxp = player.x - m.x, dzp = player.z - m.z;
+    const distP = Math.hypot(dxp, dzp);
+    if (distP > 40) { scene.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh.material.dispose(); mobs.splice(i, 1); continue; }
+    if (distP < 25 && distP > 0.5) {
+      const speed = 1.5 * dt;
+      const nx = m.x + dxp / distP * speed, nz = m.z + dzp / distP * speed;
+      m.vy -= 25 * dt; if (m.vy < -10) m.vy = -10;
+      if (!mobCollides(nx, m.y, m.z)) m.x = nx;
+      if (!mobCollides(m.x, m.y, nz)) m.z = nz;
+      const ny = m.y + m.vy * dt;
+      if (!mobCollides(m.x, ny, m.z)) m.y = ny;
+      else { if (m.vy < 0) m.y = Math.ceil(ny); m.vy = 0; }
+    }
+    if (m.damageCd > 0) m.damageCd -= dt;
+    if (distP < 1.2 && Math.abs(m.y - player.y) < 2 && m.damageCd <= 0) {
+      damage(1); m.damageCd = 1.5;
+    }
+    if (m.hurtTimer > 0) { m.hurtTimer -= dt; m.mesh.material.color.setHex(0xff4444); }
+    else m.mesh.material.color.setHex(0xffffff);
+    m.mesh.position.set(m.x, m.y + 0.9, m.z);
+  }
+}
+
+// ============================================================
+// PIGS
+// ============================================================
+const pigs = [];
+const MAX_PIGS = 6;
+let pigSpawnTimer = 0;
+
+function spawnPig(x, y, z) {
+  if (pigs.length >= MAX_PIGS) return;
+  const geom = new THREE.BoxGeometry(0.9, 0.7, 1.3);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xf5a5a5 });
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(x, y + 0.35, z);
+  scene.add(mesh);
+  pigs.push({ mesh, x, y, z, vy: 0, hp: 10, wanderTimer: 0, wx: 0, wz: 0, hurtTimer: 0, big: false });
+}
+
+function updatePigs(dt) {
+  pigSpawnTimer -= dt;
+  if (pigSpawnTimer <= 0 && pigs.length < MAX_PIGS && !survival.dead && worldTime > 5) {
+    pigSpawnTimer = 12 + Math.random() * 10;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 14 + Math.random() * 12;
+    const sx = Math.floor(player.x + Math.cos(angle) * dist);
+    const sz = Math.floor(player.z + Math.sin(angle) * dist);
+    for (let y = 60; y >= 1; y--) {
+      const below = getBlock(sx, y, sz);
+      if ((below === 1 || below === 2 || below === 21) && getBlock(sx, y+1, sz) === 0 && getBlock(sx, y+2, sz) === 0) {
+        spawnPig(sx + 0.5, y + 1, sz + 0.5); break;
+      }
+    }
+  }
+  for (let i = pigs.length - 1; i >= 0; i--) {
+    const p = pigs[i];
+    if (p.hp <= 0) {
+      invAdd('food', 3);
+      toast('🐷 +3 food from pig!', 1800);
+      scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose();
+      pigs.splice(i, 1);
+      onInventoryChange();
+      continue;
+    }
+    const dxp = player.x - p.x, dzp = player.z - p.z;
+    const distP = Math.hypot(dxp, dzp);
+    if (distP > 40) { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); pigs.splice(i, 1); continue; }
+    p.wanderTimer -= dt;
+    if (p.wanderTimer <= 0) {
+      p.wanderTimer = 3 + Math.random() * 5;
+      const ang = Math.random() * Math.PI * 2;
+      p.wx = Math.cos(ang) * 1.2; p.wz = Math.sin(ang) * 1.2;
+    }
+    const nx = p.x + p.wx * dt, nz = p.z + p.wz * dt;
+    if (!mobCollides(nx, p.y, p.z)) p.x = nx; else p.wx = -p.wx;
+    if (!mobCollides(p.x, p.y, nz)) p.z = nz; else p.wz = -p.wz;
+    p.vy -= 25 * dt; if (p.vy < -10) p.vy = -10;
+    const ny = p.y + p.vy * dt;
+    if (!mobCollides(p.x, ny, p.z)) p.y = ny;
+    else { if (p.vy < 0) p.y = Math.ceil(ny); p.vy = 0; }
+    if (p.hurtTimer > 0) { p.hurtTimer -= dt; p.mesh.material.color.setHex(0xff4444); }
+    else p.mesh.material.color.setHex(0xf5a5a5);
+    p.mesh.position.set(p.x, p.y + 0.35, p.z);
+  }
+}
+
+function mobCollides(px, py, pz) {
+  const r = 0.3;
+  const x0 = Math.floor(px - r), x1 = Math.floor(px + r);
+  const y0 = Math.floor(py), y1 = Math.floor(py + 1.6);
+  const z0 = Math.floor(pz - r), z1 = Math.floor(pz + r);
+  for (let bx = x0; bx <= x1; bx++)
+    for (let by = y0; by <= y1; by++)
+      for (let bz = z0; bz <= z1; bz++)
+        if (isSolid(getBlock(bx, by, bz))) {
+          if (px + r > bx && px - r < bx + 1 &&
+              py + 1.6 > by && py < by + 1 &&
+              pz + r > bz && pz - r < bz + 1) return true;
+        }
+  return false;
+}
+
+// ============================================================
+// TORCH LIGHTS
+// ============================================================
+const torchLights = [];
+const MAX_TORCH_LIGHTS = 6;
+
+function updateTorchLights() {
+  // Find torches near player
+  const px = Math.floor(player.x), pz = Math.floor(player.z);
+  const found = [];
+  const R = 15;
+  // Scan chunks around player
+  const pcx = Math.floor(player.x / CHUNK), pcz = Math.floor(player.z / CHUNK);
+  for (let dcx = -1; dcx <= 1; dcx++) for (let dcz = -1; dcz <= 1; dcz++) {
+    const ck = chunkId(pcx + dcx, pcz + dcz);
+    const entry = chunks.get(ck);
+    if (!entry) continue;
+    for (const [lk, type] of entry.data) {
+      if (type !== 18) continue;
+      const [lx, ly, lz] = decodeLocal(lk);
+      const bx = (pcx + dcx) * CHUNK + lx;
+      const bz = (pcz + dcz) * CHUNK + lz;
+      const dist2 = (bx - player.x)**2 + (ly - player.y)**2 + (bz - player.z)**2;
+      if (dist2 < R * R) found.push({ x: bx + 0.5, y: ly + 0.4, z: bz + 0.5, dist2 });
+    }
+  }
+  found.sort((a, b) => a.dist2 - b.dist2);
+  const wanted = found.slice(0, MAX_TORCH_LIGHTS);
+
+  // Ensure light pool exists
+  while (torchLights.length < MAX_TORCH_LIGHTS) {
+    const light = new THREE.PointLight(0xffa040, 0, 14, 2);
+    light.visible = false;
+    scene.add(light);
+    torchLights.push(light);
+  }
+  for (let i = 0; i < MAX_TORCH_LIGHTS; i++) {
+    const light = torchLights[i];
+    if (i < wanted.length) {
+      light.position.set(wanted[i].x, wanted[i].y, wanted[i].z);
+      // At night, bright. During day, still on but less visible
+      const nightFactor = Math.max(0, 1 - Math.max(0, Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2)) * 2);
+      light.intensity = 1.5 + nightFactor * 2;
+      light.visible = true;
+    } else {
+      light.visible = false;
+      light.intensity = 0;
+    }
+  }
+}
+
+// ============================================================
+// DAY / NIGHT
+// ============================================================
+const DAY_LENGTH = 600;
+let timeOfDay = 0.25;
+function isNight() { return Math.sin(timeOfDay * Math.PI * 2 - Math.PI / 2) < 0; }
+function updateDayNight(dt) {
+  timeOfDay = (timeOfDay + dt / DAY_LENGTH) % 1;
+  worldTime += dt;
+  const angle = timeOfDay * Math.PI * 2 - Math.PI / 2;
+  sun.position.set(Math.cos(angle) * 100, Math.sin(angle) * 100, 30);
+  const dayFactor = Math.max(0, Math.sin(angle));
+  sun.intensity = 0.15 + dayFactor * 1.3;
+  hemi.intensity = 0.2 + dayFactor * 0.7;
+  const skyColor = new THREE.Color();
+  if (dayFactor > 0.1) {
+    skyColor.setRGB(0.53*dayFactor + 0.02, 0.8*dayFactor + 0.02, 0.92*dayFactor + 0.05);
+  } else {
+    const night = 0.08 + dayFactor * 0.4;
+    skyColor.setRGB(night*0.4, night*0.5, night*0.9);
+  }
+  scene.background = skyColor;
+  scene.fog.color = skyColor;
+  scene.fog.near = dayFactor > 0.2 ? 60 : 25;
+  scene.fog.far = dayFactor > 0.2 ? 100 : 55;
+}
+
+// ============================================================
+// SLEEP UPDATE
+// ============================================================
+function updateSleeping(dt) {
+  sleepTimer += dt;
+  const overlay = document.getElementById('sleep-overlay');
+  if (sleepTimer < 1) {
+    overlay.style.opacity = String(sleepTimer);
+  } else if (sleepTimer < 2.5) {
+    overlay.style.opacity = '1';
+    if (!sleepZombiesCleared) {
+      timeOfDay = 0.4;
+      for (let i = mobs.length - 1; i >= 0; i--) {
+        const m = mobs[i];
+        scene.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh.material.dispose();
+        mobs.splice(i, 1);
+      }
+      sleepZombiesCleared = true;
+    }
+  } else if (sleepTimer < 3.5) {
+    overlay.style.opacity = String(Math.max(0, 3.5 - sleepTimer));
+  } else {
+    sleeping = false; sleepZombiesCleared = false;
+    overlay.style.display = 'none'; overlay.style.opacity = '0';
+    survival.health = Math.min(survival.maxHealth, survival.health + 4);
+    updateHealthBar();
+    toast('Good morning! ☀ +4 HP');
+    setTimeout(() => {
+      if (!survival.dead && !uiOpen && !sleeping) {
+        try { canvas.requestPointerLock(); } catch(e) {}
+      }
+    }, 100);
+    setTimeout(() => {
+      if (!document.pointerLockElement && !sleeping && !survival.dead && !uiOpen) {
+        clickHint.style.display = 'block';
+      }
+    }, 400);
+  }
+}
+
+// ============================================================
+// BIOME INFO
+// ============================================================
+let biomeUpdateTimer = 0;
+function updateBiomeInfo(dt) {
+  biomeUpdateTimer -= dt;
+  if (biomeUpdateTimer > 0) return;
+  biomeUpdateTimer = 0.5;
+  const b = getBiome(Math.floor(player.x), Math.floor(player.z));
+  document.getElementById('biome-info').textContent = `Biome: ${b.name}`;
+}
+
+// ============================================================
+// INIT
+// ============================================================
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function initialLoad() {
+  const pcx = Math.floor(player.x / CHUNK), pcz = Math.floor(player.z / CHUNK);
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) generateChunk(pcx + dx, pcz + dz);
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) rebuildChunk(pcx + dx, pcz + dz);
+}
+
+updateHotbar();
+updateHealthBar();
+updateHungerBar();
+updateFoodDisplay();
+updateWeaponDisplay();
+const sp = findSpawn();
+player.x = sp.x; player.y = sp.y; player.z = sp.z;
+initialLoad();
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
+let last = performance.now();
+let fps = 60;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - last) / 1000, 1 / 20);
+  last = now;
+  fps = fps * 0.9 + (1 / dt) * 0.1;
+
+  if (sleeping) {
+    updateSleeping(dt);
+    updateChunks();
+    updateDayNight(0);
+    camera.position.set(player.x, player.y + 1.6, player.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
+    renderer.render(scene, camera);
+    document.getElementById('info').textContent = '💤 Sleeping...';
+    return;
+  }
+
+  updateDayNight(dt);
+  updateChunks();
+  updatePlayer(dt);
+  updateSurvival(dt);
+  updateMining(dt);
+  updateMobs(dt);
+  updatePigs(dt);
+  updateTorchLights();
+  updateBiomeInfo(dt);
+
+  camera.position.set(player.x, player.y + 1.6, player.z);
+  camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
+  updateHighlight();
+  renderer.render(scene, camera);
+
+  const hour = Math.floor(timeOfDay * 24);
+  const timeStr = isNight() ? `NIGHT (${hour}h)` : `DAY (${hour}h)`;
+  document.getElementById('info').textContent =
+    `Pos: (${player.x.toFixed(1)}, ${player.y.toFixed(1)}, ${player.z.toFixed(1)}) · ` +
+    `${timeStr} · Fly: ${player.fly ? 'ON' : 'off'} · FPS: ${fps.toFixed(0)} · Chunks: ${chunks.size}`;
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
